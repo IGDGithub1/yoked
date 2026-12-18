@@ -15,7 +15,6 @@ use Yoked\Http\Request;
 use Yoked\Http\Response;
 use Yoked\Http\Router;
 use Yoked\Http\Session;
-use Yoked\Routes\DevRoutes;
 use Yoked\Routes\HealthRoutes;
 use Yoked\Routes\SessionRoutes;
 use Yoked\Security\Csrf;
@@ -48,9 +47,6 @@ final class App
         $this->router = new Router();
         HealthRoutes::register($this->router, $this);
         SessionRoutes::register($this->router, $this);
-        if ($config->env() === 'dev') {
-            DevRoutes::register($this->router, $this);
-        }
     }
 
     public static function boot(string $root): self

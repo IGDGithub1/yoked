@@ -18,6 +18,26 @@ final class ResponseTest extends TestCase
         self::assertSame('no-store', $headers['Cache-Control']);
     }
 
+    public function testAfterWorkWaitsAndThenRunsInOrder(): void
+    {
+        $ran = [];
+        $response = Response::json(['ok' => true], 202)
+            ->then(static function () use (&$ran): void {
+                $ran[] = 'first';
+            })
+            ->then(static function () use (&$ran): void {
+                $ran[] = 'second';
+            })
+            ->withCookies([]);
+
+        self::assertSame([], $ran, 'nothing runs while the response is being built');
+        self::assertCount(2, $response->after, 'adding cookies keeps the work');
+
+        $response->runAfter();
+
+        self::assertSame(['first', 'second'], $ran);
+    }
+
     public function testAResponseWithAfterWorkSaysWhereItEnds(): void
     {
         // Without PHP-FPM the connection stays open while the work runs; the length is what

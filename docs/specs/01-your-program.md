@@ -125,8 +125,8 @@ request run. The `POST` saves a *generating* program and returns at once; the wo
 after the response is sent (`Response::then()`), and the app polls until the program is ready or
 failed.
 
-Tested on dev on 2026-12-18 with a temporary probe (a request that sleeps for 4 minutes after
-its response, writing a heartbeat every 10 seconds):
+Tested on dev on 2026-12-18 with a temporary probe, since removed: a request that slept for up
+to 4 minutes after its response, writing a heartbeat every 10 seconds.
 
 - **The work keeps running.** All 240 seconds of heartbeats were written, long after the client
   had gone, and a database query at the end worked on a connection that had been idle the whole
@@ -137,9 +137,9 @@ its response, writing a heartbeat every 10 seconds):
 - **The response did not end until the work did.** Headers and body arrived in 0.3 seconds, but
   the connection stayed open, so a browser reading the body would have waited the full four
   minutes. Fixed: a response that carries after-work now sends `Content-Length` and
-  `Connection: close`, turns off compression, and flushes PHP's output buffers. Locally the client
-  then finishes in milliseconds while the work carries on. **To confirm on dev**, then remove the
-  probe.
+  `Connection: close`, turns off compression, and flushes PHP's output buffers. Confirmed on dev:
+  the client finishes in 0.3 seconds, with or without compression requested, while the work runs
+  its full 30 seconds.
 
 ### Validation rules (code)
 
