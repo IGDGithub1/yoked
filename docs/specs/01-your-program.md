@@ -109,8 +109,11 @@ A program is a **template plus a schedule**, not four copies of every week.
 
   | Experience | Week 1 | Week 2 | Week 3 | Week 4 |
   |---|---|---|---|---|
-  | Under 6 months | Learn the movements, 3 reps in reserve | 2 in reserve | 2 in reserve | 1 to 2 in reserve |
-  | 6 months or more | Calibrate, 3 in reserve | 2 in reserve | 1 in reserve | Lighter: about two thirds of the sets, 3 in reserve |
+  | Under 6 months | Learn the movements, 3 reps in reserve | Build, 2 in reserve | Build, 2 in reserve | Push a little, 1 in reserve |
+  | 6 months or more | Calibrate, 3 in reserve | Build, 2 in reserve | Push, 1 in reserve | Lighter week: two thirds of the sets, 3 in reserve |
+
+  A slot's own effort target still applies when it is easier than the week's: an exercise written
+  at 2 in reserve stays at 2 in week 3, never 1.
 
   Week 1 is calibration in every scheme: the user picks weights that leave the target reps in
   reserve. Step 2 records them; step 3 progresses from them.
@@ -131,7 +134,8 @@ answers ─► code picks the candidate exercises ─► Claude writes sessions 
    user has, minus the user's exclusions. This list goes in the prompt, so Claude can only choose
    real exercises the user can do.
 2. **Generate (Claude).** One request to `claude-opus-5-5` with:
-   - adaptive thinking at effort `high` (rare and important, so it is worth the extra thought);
+   - effort `high` (rare and important, so it is worth the extra thought); `thinking` is left out,
+     which on this model means adaptive thinking;
    - structured output (`output_config.format`), a JSON schema for sessions, slots, rationale,
      and reasons;
    - the system prompt and candidate list first, marked for prompt caching, then the answers;
@@ -170,18 +174,29 @@ to 4 minutes after its response, writing a heartbeat every 10 seconds.
 
 ### Validation rules (code)
 
-- Exactly as many sessions as the training days chosen.
-- Every exercise is in the candidate list. No exercise twice in one session.
-- Sets 1 to 6 per slot. Reps between 1 and 30, minimum not above maximum. Timed exercises use
-  10 to 180 seconds. Rest 30 to 300 seconds. Effort target 0 to 4 reps in reserve.
+- Exactly as many training sessions as the training days chosen. With separate cardio sessions
+  asked for, 1 or 2 cardio sessions as well (never more than the days left in the week); they
+  hold only cardio exercises.
+- Every exercise is in the candidate list. No exercise twice in one session. 2 to 10 exercises
+  a session.
+- Sets 1 to 6 per slot, minimum not above maximum. The target's unit comes from the exercise:
+  reps 1 to 30; holds 10 to 180 seconds (cardio 30 to 3,600); carries and sprints 10 to 400
+  metres. Rest 30 to 300 seconds. Effort target 0 to 4 reps in reserve, required for reps and
+  left empty for cardio.
+- Supersets: 2 or 3 exercises next to each other, labelled A to D.
 - **Time fits.** Estimated session length is no more than the chosen length plus 10%. Estimate:
-  5 minutes of warm-up, then for each slot: sets × 45 seconds of work, rest between sets, and
-  1.5 minutes to set up. (Constants tuned with the users in the checkpoint.)
-- **Weekly volume.** Hard sets per muscle per week, counting 1 for a primary muscle and 0.5 for
-  a secondary one, stay inside a band by experience: under 6 months 6 to 12, then 8 to 16, then
-  over 2 years 10 to 20. The band applies to chest, back, shoulders, quadriceps, hamstrings and
-  glutes. Arms, calves and core have only the upper limit. A focus area may go 4 sets higher.
-- Text fields have length limits; the rationale is at most about 120 words.
+  5 minutes of warm-up, then for each slot: 1.5 minutes to set up, its sets (45 seconds each for
+  reps, the target time for a timed set), and rest between sets. A superset rests once between
+  rounds. (Constants tuned with the users in the checkpoint.)
+- **Cardio** follows the answer: none means none; a finisher means one cardio exercise at the
+  end of at least one training session; separate sessions mean none in training sessions.
+- **Weekly volume.** Hard sets per muscle group per week stay inside a band by experience: under
+  6 months 6 to 12, then 8 to 16, then over 2 years 10 to 20. See "Built" below for how sets are
+  counted and how the lower limit scales. The lower limit applies to chest, back, shoulders,
+  quadriceps, hamstrings and glutes; arms, calves and core have only the upper limit. A focus
+  area may go 4 sets higher.
+- Text fields have length limits. Claude is asked for a rationale under 120 words; code allows
+  up to 140.
 
 ## The exercise library
 
@@ -255,6 +270,48 @@ answers) and 8,000 to 15,000 output tokens, thinking included. That is about **$
 program**, and the same again for each revision. A repair round adds up to one more. For two users
 with a few revisions each, step 1 should cost a few dollars in total. The `ai_calls` table gives
 the real numbers.
+
+## Built
+
+December 2026. What the code does where the plan above left a choice, and where it differs.
+
+- **Volume is counted two ways (a change from the plan).** The upper limit counts *direct* sets
+  only: exercises whose primary muscle is in the group. The lower limit counts direct sets plus
+  half of each secondary set. The library lists secondary muscles generously (rows list the
+  shoulders, presses list triceps and shoulders), so counting half sets against the upper limit
+  rejected ordinary programs: a standard upper/lower split came to about 21 shoulder sets, though
+  only 6 of them were direct.
+- **The lower limit scales with time.** Short weeks cannot hold the full band, so the lower limit
+  is multiplied by training minutes a week ÷ 180 (at most 1), rounded down to a half set. Three
+  hours a week or more gets the full band. A group with no candidate exercise (because of
+  equipment or exclusions) has no lower limit.
+- **Muscle groups:** back is lats, middle back and traps; core is abdominals and lower back;
+  arms are biceps and triceps; the legs focus means quadriceps, hamstrings and calves.
+- **Days.** Code picks training days from the user's preferred days: all of them when the count
+  matches, otherwise the set with the fewest back-to-back days, then the widest spacing.
+  Sessions are then put on days so that consecutive days share as few muscle groups as possible.
+  Training sessions are lettered in day order (A, B, C); separate cardio sessions go on free days
+  and are lettered after them.
+- **Revisions are new drafts.** "Not quite" makes a new draft from the old one and the note; the
+  old draft is archived once the new one is saved, and stays as it was if the revision fails.
+  Slot ids are new in each draft. They are permanent from the moment a program is started.
+- **Failures** the user sees, each with a next step:
+  - too few exercises for the equipment and exclusions (fewer than 8 strength and core
+    candidates): checked before any call, so it costs nothing;
+  - the coach could not be reached;
+  - it took too long (a program still generating after 15 minutes is marked failed);
+  - anything else, including a refusal or a program still invalid after the repair round: "We
+    could not make a program from these answers. Try again, or change an answer."
+  - a failed revision: "We could not revise your program from that note. Try again, or say it
+    differently."
+- **Limits:** 8 generations and revisions a day per user. One at a time: a second request while
+  one is generating returns the one in progress.
+- **Start:** "Next week" starts on the coming Monday; "this week" on this week's Monday, so a
+  program started midweek shows the days already gone. Starting archives the previous active
+  program and any other drafts.
+- **The prompt** is versioned (`Prompt::VERSION`) and stored on each program. The user's own
+  words (the limitations note and other notes) go in tags, with `<` and `>` replaced, so they
+  cannot close the tag. `bin/program.php --email=... --dry-run` prints it.
 
 ## Decisions
 
