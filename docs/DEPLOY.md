@@ -54,6 +54,12 @@ migrations.
 1. **PHP 8.4.** *Devs → PHP Manager*: set the site's version to 8.4.
 2. **HTTPS.** *Security → SSL Manager*: make sure the subdomain has a certificate. Then
    *Security → HTTPS Enforce*: on.
+
+   If the domain's DNS is on Cloudflare with the proxy on (orange cloud), Cloudflare's free
+   certificate covers the domain and one level of subdomain only: `yoked.lil-boxes.com` works,
+   `dev.yoked.lil-boxes.com` fails with a TLS "handshake failure". For a two-level name, set its
+   DNS record to *DNS only* (grey cloud) so visitors reach SiteGround directly, then issue the
+   Let's Encrypt certificate above.
 3. **Database user.** *Site → MySQL → Users*: create a user, give it all privileges on the dev
    database, and keep the password for `config.php`.
 4. **Deploy key.** On your own computer, in Terminal (Mac, Linux) or PowerShell (Windows):
