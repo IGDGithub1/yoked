@@ -96,7 +96,9 @@ database/seed/           exercises.json, the library's source of truth, and its 
   names (Vite does this) and `index.html` must never be cached (`.htaccess` handles it). A future
   service worker must be served through PHP so its headers can be controlled.
 - Requests time out on shared hosting. Anything slow (Claude generation) returns at once and
-  finishes after the response is sent, or in a cron job; the app polls.
+  finishes after the response is sent (`Response::then()`); the app polls. Dev runs PHP as an
+  Apache module, not FPM: the work runs on, and the response's `Content-Length` is what lets the
+  browser stop waiting (see the step 1 spec).
 
 **Code**
 - `declare(strict_types=1)`, `final` classes, typed properties, PHPStan level 8 with no

@@ -53,6 +53,8 @@ final class DevRoutes
                     'fastcgi_finish_request' => function_exists('fastcgi_finish_request'),
                     'set_time_limit'         => function_exists('set_time_limit'),
                     'max_execution_time'     => ini_get('max_execution_time'),
+                    'output_buffering'       => ini_get('output_buffering'),
+                    'zlib_output_compression' => ini_get('zlib.output_compression'),
                 ],
                 'beats'         => [],
                 'db_after_idle' => null,

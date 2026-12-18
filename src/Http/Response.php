@@ -66,10 +66,33 @@ final class Response
         return json_decode($this->body, true);
     }
 
+    /**
+     * The headers send() writes. A response that carries after-work also gives its length and
+     * closes the connection. Without PHP-FPM (SiteGround runs PHP as an Apache module) the
+     * connection stays open while the work runs, and only the length tells nginx, and so the
+     * browser, that the answer is complete.
+     *
+     * @return array<string, string>
+     */
+    public function headersToSend(): array
+    {
+        if ($this->after === []) {
+            return $this->headers;
+        }
+        return [...$this->headers, 'Content-Length' => (string) strlen($this->body), 'Connection' => 'close'];
+    }
+
     public function send(): void
     {
+        if ($this->after !== []) {
+            // Compression would hold the body back until the script ends and drop the length.
+            if (function_exists('apache_setenv')) {
+                apache_setenv('no-gzip', '1');
+            }
+            ini_set('zlib.output_compression', '0');
+        }
         http_response_code($this->status);
-        foreach ($this->headers as $name => $value) {
+        foreach ($this->headersToSend() as $name => $value) {
             header("{$name}: {$value}");
         }
         foreach ($this->cookies as $cookie) {
@@ -97,7 +120,11 @@ final class Response
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         } else {
-            // Not PHP-FPM (the built-in server, say): the client waits for the work instead.
+            // Apache's PHP module or the built-in server: the connection stays open while the
+            // work runs, but the length sent with the response lets the client finish reading.
+            while (ob_get_level() > 0) {
+                ob_end_flush();
+            }
             flush();
         }
         try {

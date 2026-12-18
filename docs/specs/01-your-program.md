@@ -121,11 +121,25 @@ answers ─► code picks the candidate exercises ─► Claude writes sessions 
 keep unchanged slots as they are.
 
 **Long requests on shared hosting.** Generation may take longer than SiteGround lets a web
-request run. The plan: the `POST` saves a *generating* program and returns at once; the work
-continues after the response is sent (`fastcgi_finish_request()`), and the app polls until the
-program is ready or failed. **First task of step 1:** confirm on dev that a request can keep
-working for 3 minutes after its response is sent. If it cannot, fall back to a cron job that
-picks up waiting generations every minute.
+request run. The `POST` saves a *generating* program and returns at once; the work continues
+after the response is sent (`Response::then()`), and the app polls until the program is ready or
+failed.
+
+Tested on dev on 2026-12-18 with a temporary probe (a request that sleeps for 4 minutes after
+its response, writing a heartbeat every 10 seconds):
+
+- **The work keeps running.** All 240 seconds of heartbeats were written, long after the client
+  had gone, and a database query at the end worked on a connection that had been idle the whole
+  time. No cron fallback is needed.
+- **PHP runs as an Apache module** (`apache2handler`, PHP 8.4), not PHP-FPM, so
+  `fastcgi_finish_request()` does not exist. `max_execution_time` is 120 seconds;
+  `set_time_limit(0)` lifts it for the work.
+- **The response did not end until the work did.** Headers and body arrived in 0.3 seconds, but
+  the connection stayed open, so a browser reading the body would have waited the full four
+  minutes. Fixed: a response that carries after-work now sends `Content-Length` and
+  `Connection: close`, turns off compression, and flushes PHP's output buffers. Locally the client
+  then finishes in milliseconds while the work carries on. **To confirm on dev**, then remove the
+  probe.
 
 ### Validation rules (code)
 
