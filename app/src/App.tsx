@@ -6,11 +6,11 @@ import {
   signIn,
   signOut,
   updateAccount,
-  type Answer,
   type Quiz,
   type User,
 } from './api';
 import iconUrl from './icons/icon.svg';
+import { ProgramArea } from './Program';
 import { QuizFlow, startingQuestion } from './Quiz';
 
 type State =
@@ -125,7 +125,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
 }
 
 /**
- * Everything after sign-in. The quiz comes first; once it is complete, home.
+ * Everything after sign-in. The quiz comes first; once it is complete, the program.
  */
 function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: () => void }) {
   const [user, setUser] = useState(signedIn);
@@ -182,61 +182,8 @@ function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: ()
       />
     );
   }
-  return <Home user={user} quiz={quiz} onChangeAnswers={() => setEditing(true)} onSignedOut={onSignedOut} />;
-}
-
-function Home({
-  user,
-  quiz,
-  onChangeAnswers,
-  onSignedOut,
-}: {
-  user: User;
-  quiz: Quiz;
-  onChangeAnswers: () => void;
-  onSignedOut: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-
-  const leave = async () => {
-    setBusy(true);
-    try {
-      await signOut();
-    } finally {
-      onSignedOut();
-    }
+  const leave = () => {
+    signOut().finally(onSignedOut);
   };
-
-  const label = (id: string, value: Answer | undefined) =>
-    quiz.questions.find((q) => q.id === id)?.options.find((o) => o.value === value)?.label;
-  const summary = [
-    label('goal', quiz.answers.goal),
-    `${String(quiz.answers.days_per_week)} days a week`,
-    label('session_minutes', quiz.answers.session_minutes),
-  ].filter((part) => part !== undefined);
-
-  return (
-    <main className="page">
-      <header className="home-header">
-        <div>
-          <p className="eyebrow">Your program</p>
-          <h1>Hi, {user.display_name}</h1>
-        </div>
-        <button type="button" className="button--text" onClick={leave} disabled={busy}>
-          Sign out
-        </button>
-      </header>
-      <section className="card stack">
-        <p>
-          <span className="badge">Answers in</span>
-        </p>
-        <h2>Your coach has what it needs</h2>
-        <p className="muted">{summary.join(' · ')}</p>
-        <p>Making your program from these answers is the next part being built. Until then, you can change any answer.</p>
-        <button type="button" className="button button--soft" onClick={onChangeAnswers}>
-          Change answers
-        </button>
-      </section>
-    </main>
-  );
+  return <ProgramArea user={user} quiz={quiz} onChangeAnswers={() => setEditing(true)} onSignOut={leave} />;
 }

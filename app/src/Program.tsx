@@ -1,0 +1,858 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  ApiError,
+  getCurrentProgram,
+  getExercise,
+  getProgram,
+  makeProgram,
+  reviseProgram,
+  startProgram,
+  type Answer,
+  type CurrentProgram,
+  type Exercise,
+  type Program,
+  type ProgramSession,
+  type ProgramSlot,
+  type ProgramWeek,
+  type Quiz,
+  type Target,
+  type User,
+} from './api';
+
+/**
+ * Everything about the program once the quiz is done: making it, the draft, and the week,
+ * session and exercise views.
+ *
+ * Views are addressed by the URL hash, so the phone's back button works:
+ *   #/                       home: this week, or the draft, or making one
+ *   #/week/2                 home on another week
+ *   #/session/14/week/2      one session, with week 2's sets and effort
+ *   #/exercise/back-squat    one exercise
+ */
+
+const POLL_MS = 4000;
+const NOTE_LENGTH = 500;
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+type Props = {
+  user: User;
+  quiz: Quiz;
+  onChangeAnswers: () => void;
+  onSignOut: () => void;
+};
+
+export function ProgramArea({ user, quiz, onChangeAnswers, onSignOut }: Props) {
+  const route = useRoute();
+  const [current, setCurrent] = useState<CurrentProgram | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () => {
+    setError(null);
+    getCurrentProgram()
+      .then(setCurrent)
+      .catch((e: unknown) => setError(message(e)));
+  };
+  useEffect(load, []);
+
+  // While a program is being made, ask how it is going every few seconds.
+  const generatingId = current?.program?.status === 'generating' ? current.program.id : null;
+  useEffect(() => {
+    if (generatingId === null) {
+      return;
+    }
+    let stopped = false;
+    let timer = 0;
+    const poll = () => {
+      getProgram(generatingId)
+        .then(({ program }) => {
+          if (stopped) {
+            return;
+          }
+          if (program.status === 'generating') {
+            timer = window.setTimeout(poll, POLL_MS);
+          } else {
+            load();
+          }
+        })
+        .catch(() => {
+          // A dropped connection on a phone is normal: keep asking.
+          if (!stopped) {
+            timer = window.setTimeout(poll, POLL_MS * 2);
+          }
+        });
+    };
+    timer = window.setTimeout(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [generatingId]);
+
+  if (error !== null && current === null) {
+    return (
+      <main className="page page--centered">
+        <p className="alert" role="alert">
+          {error}
+        </p>
+        <button type="button" className="button button--soft" onClick={load}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+  if (current === null) {
+    return <main className="page" aria-busy="true" />;
+  }
+
+  const program = current.program;
+  const [view, id, , weekPart] = route;
+  if (view === 'exercise' && id) {
+    return <ExerciseView slug={id} />;
+  }
+  if (view === 'session' && program && id) {
+    const session = program.sessions.find((s) => s.id === Number(id));
+    if (session) {
+      return <SessionView program={program} session={session} week={weekNumber(weekPart, program)} />;
+    }
+  }
+
+  return (
+    <Home
+      user={user}
+      quiz={quiz}
+      current={current}
+      week={view === 'week' ? weekNumber(id, program) : null}
+      onChange={setCurrent}
+      onChangeAnswers={onChangeAnswers}
+      onSignOut={onSignOut}
+    />
+  );
+}
+
+function Home({
+  user,
+  quiz,
+  current,
+  week,
+  onChange,
+  onChangeAnswers,
+  onSignOut,
+}: {
+  user: User;
+  quiz: Quiz;
+  current: CurrentProgram;
+  week: number | null;
+  onChange: (current: CurrentProgram) => void;
+  onChangeAnswers: () => void;
+  onSignOut: () => void;
+}) {
+  const { program, failure } = current;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const make = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await makeProgram();
+      onChange({ program: made.program, failure: null });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  let body: ReactNode;
+  if (program === null) {
+    body = <Ready quiz={quiz} failure={failure} error={error} busy={busy} onMake={make} />;
+  } else if (program.status === 'generating') {
+    body = <Making revision={program.revises_id !== null} />;
+  } else if (program.status === 'draft') {
+    body = <Draft program={program} failure={failure} onChange={onChange} />;
+  } else {
+    body = <Active program={program} week={week} />;
+  }
+
+  return (
+    <main className="page">
+      <header className="home-header">
+        <div>
+          <p className="eyebrow">Your program</p>
+          <h1>Hi, {user.display_name}</h1>
+        </div>
+        <button type="button" className="button--text" onClick={onSignOut}>
+          Sign out
+        </button>
+      </header>
+      {body}
+      {program !== null && program.status !== 'generating' && (
+        <section className="card stack">
+          <h2>Your answers</h2>
+          <p className="muted">{summary(quiz)}</p>
+          {failure !== null && !failure.revision && (
+            <p className="alert" role="alert">
+              {failure.message}
+            </p>
+          )}
+          {error !== null && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="row-actions">
+            <button type="button" className="button button--soft" onClick={onChangeAnswers}>
+              Change answers
+            </button>
+            <button type="button" className="button button--soft" onClick={make} disabled={busy}>
+              {busy ? 'Starting…' : failure !== null && !failure.revision ? 'Try again' : 'New program'}
+            </button>
+          </div>
+          <p className="muted small">
+            A new program is made from your answers as they are now. Your current one stays until you start the new
+            one.
+          </p>
+        </section>
+      )}
+    </main>
+  );
+}
+
+/** Answers in, no program yet: one button. */
+function Ready({
+  quiz,
+  failure,
+  error,
+  busy,
+  onMake,
+}: {
+  quiz: Quiz;
+  failure: CurrentProgram['failure'];
+  error: string | null;
+  busy: boolean;
+  onMake: () => void;
+}) {
+  return (
+    <section className="card stack">
+      <p>
+        <span className="badge">Answers in</span>
+      </p>
+      <h2>Your coach has what it needs</h2>
+      <p className="muted">{summary(quiz)}</p>
+      {failure !== null && (
+        <p className="alert" role="alert">
+          {failure.message}
+        </p>
+      )}
+      {error !== null && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      <p>Your coach writes a four-week program from your answers. It takes a minute or two.</p>
+      <button type="button" className="button" onClick={onMake} disabled={busy}>
+        {busy ? 'Starting…' : failure === null ? 'Make my program' : 'Try again'}
+      </button>
+    </section>
+  );
+}
+
+function Making({ revision }: { revision: boolean }) {
+  return (
+    <section className="card stack" aria-live="polite" aria-busy="true">
+      <h2>{revision ? 'Revising your program' : 'Making your program'}</h2>
+      <div className="progress progress--working" aria-hidden="true">
+        <span />
+      </div>
+      <p>Your coach is choosing exercises and checking that everything fits your time and equipment.</p>
+      <p className="muted">This usually takes a minute or two. You can leave and come back: it carries on without you.</p>
+    </section>
+  );
+}
+
+function Draft({
+  program,
+  failure,
+  onChange,
+}: {
+  program: Program;
+  failure: CurrentProgram['failure'];
+  onChange: (current: CurrentProgram) => void;
+}) {
+  const [sheet, setSheet] = useState<'none' | 'start' | 'revise'>('none');
+
+  return (
+    <>
+      {failure?.revision === true && (
+        <p className="alert" role="alert">
+          {failure.message}
+        </p>
+      )}
+      <section className="card stack">
+        <p className="label">Draft</p>
+        <h2>Your program</h2>
+        {program.rationale && <p>{program.rationale}</p>}
+        {program.revision_note && (
+          <p className="muted small">You asked: “{program.revision_note}”</p>
+        )}
+      </section>
+
+      <section className="stack">
+        <h2 className="section-title">Each week</h2>
+        <SessionList program={program} week={program.weeks[0] ?? null} />
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">Four weeks</h2>
+        <ol className="weeks">
+          {program.weeks.map((w) => (
+            <li key={w.number}>
+              <span className="weeks-number">Week {w.number}</span>
+              <span>
+                <strong>{w.label}</strong>
+                <span className="muted small"> {w.note}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {sheet === 'start' && <StartSheet program={program} onCancel={() => setSheet('none')} onChange={onChange} />}
+      {sheet === 'revise' && <ReviseSheet program={program} onCancel={() => setSheet('none')} onChange={onChange} />}
+      {sheet === 'none' && (
+        <div className="actions">
+          <button type="button" className="button" onClick={() => setSheet('start')}>
+            Start this program
+          </button>
+          <button type="button" className="button button--soft" onClick={() => setSheet('revise')}>
+            Not quite
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function StartSheet({
+  program,
+  onCancel,
+  onChange,
+}: {
+  program: Program;
+  onCancel: () => void;
+  onChange: (current: CurrentProgram) => void;
+}) {
+  const [week, setWeek] = useState<'this' | 'next'>('next');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const thisMonday = mondayOf(new Date());
+  const nextMonday = addDays(thisMonday, 7);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, []);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const started = await startProgram(program.id, week);
+      onChange({ program: started.program, failure: null });
+      window.location.hash = '#/';
+      window.scrollTo(0, 0);
+    } catch (e) {
+      setError(message(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form ref={form} className="card stack sheet" onSubmit={submit}>
+      <h2>When do you want to start?</h2>
+      <fieldset className="choices">
+        <legend className="visually-hidden">Start</legend>
+        <label className="choice">
+          <input type="radio" name="week" checked={week === 'next'} onChange={() => setWeek('next')} />
+          <span>
+            Next week
+            <span className="choice-note">From {longDate(nextMonday)}</span>
+          </span>
+        </label>
+        <label className="choice">
+          <input type="radio" name="week" checked={week === 'this'} onChange={() => setWeek('this')} />
+          <span>
+            This week
+            <span className="choice-note">From {longDate(thisMonday)}, so this week is week 1</span>
+          </span>
+        </label>
+      </fieldset>
+      {error !== null && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="button" disabled={busy}>
+        {busy ? 'Starting…' : 'Start'}
+      </button>
+      <button type="button" className="button--text" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+function ReviseSheet({
+  program,
+  onCancel,
+  onChange,
+}: {
+  program: Program;
+  onCancel: () => void;
+  onChange: (current: CurrentProgram) => void;
+}) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true });
+    field.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, []);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (note.trim() === '') {
+      setError('Say what should change.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const revised = await reviseProgram(program.id, note.trim());
+      onChange({ program: revised.program, failure: null });
+      window.scrollTo(0, 0);
+    } catch (e) {
+      setError(message(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="card stack sheet" onSubmit={submit} noValidate>
+      <label className="field">
+        <span className="sheet-title">What should change?</span>
+        <span className="hint">
+          For example: “No barbell squats, my knees don’t like them” or “More upper body”.
+        </span>
+        <textarea
+          ref={field}
+          rows={4}
+          maxLength={NOTE_LENGTH}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+      <p className="counter">
+        {note.length} / {NOTE_LENGTH}
+      </p>
+      {error !== null && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="button" disabled={busy}>
+        {busy ? 'Sending…' : 'Revise my program'}
+      </button>
+      <button type="button" className="button--text" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+/** A started program: a week at a time, today marked. */
+function Active({ program, week: chosen }: { program: Program; week: number | null }) {
+  const today = isoDate(new Date());
+  const current = currentWeek(program, today);
+  const number = chosen ?? current;
+  const week = program.weeks[number - 1] ?? program.weeks[0];
+  if (!week) {
+    return null;
+  }
+  const start = program.start_date;
+  const notStarted = start !== null && today < start;
+
+  return (
+    <>
+      <nav className="week-tabs" aria-label="Weeks">
+        {program.weeks.map((w) => (
+          <a
+            key={w.number}
+            href={`#/week/${w.number}`}
+            className="week-tab"
+            aria-current={w.number === week.number ? 'page' : undefined}
+          >
+            Week {w.number}
+            {w.number === current && !notStarted && <span className="visually-hidden"> (this week)</span>}
+          </a>
+        ))}
+      </nav>
+      <section className="stack">
+        <div>
+          <h2 className="section-title">
+            Week {week.number}: {week.label}
+          </h2>
+          {week.starts_on && <p className="muted small">{weekRange(week.starts_on)}</p>}
+        </div>
+        {notStarted && start && <p className="note">Your program starts on {longDate(parseDate(start))}.</p>}
+        <p>{week.note}</p>
+        <SessionList program={program} week={week} today={today} />
+      </section>
+      {program.rationale && (
+        <details className="card">
+          <summary>About this program</summary>
+          <p>{program.rationale}</p>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** The week's sessions in day order, each a link to its exercises. */
+function SessionList({ program, week, today }: { program: Program; week: ProgramWeek | null; today?: string }) {
+  const dates = new Map(week?.days.map((d) => [d.session_id, d.date]) ?? []);
+  return (
+    <ul className="sessions">
+      {program.sessions.map((session) => {
+        const date = dates.get(session.id) ?? null;
+        const isToday = date !== null && date === today;
+        return (
+          <li key={session.id}>
+            <a className="session-link" href={`#/session/${session.id}/week/${week?.number ?? 1}`}>
+              <span className="session-day">
+                {date ? (
+                  <>
+                    {parseDate(date).toLocaleDateString(undefined, { weekday: 'short' })}
+                    <span className="session-date">
+                      {parseDate(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                    </span>
+                  </>
+                ) : (
+                  (DAY_NAMES[session.weekday - 1] ?? '')
+                )}
+              </span>
+              <span className="session-main">
+                <span className="session-name">
+                  <span className="code">{session.code}</span> {session.name}
+                  {isToday && <span className="badge badge--inline">Today</span>}
+                </span>
+                <span className="muted small">
+                  {session.focus} · about {session.minutes} min
+                </span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function SessionView({ program, session, week: number }: { program: Program; session: ProgramSession; week: number }) {
+  const week = program.weeks[number - 1] ?? program.weeks[0];
+  const heading = useFocusOnMount();
+  if (!week) {
+    return null;
+  }
+  const targets = new Map(week.targets.map((t) => [t.slot_id, t]));
+  const date = week.days.find((d) => d.session_id === session.id)?.date ?? null;
+  const usesEffort = session.slots.some((slot) => targets.get(slot.id)?.rir != null);
+
+  return (
+    <main className="page">
+      <nav className="top-nav">
+        <a href={program.status === 'active' ? `#/week/${week.number}` : '#/'}>‹ {program.status === 'active' ? `Week ${week.number}` : 'Your program'}</a>
+      </nav>
+      <header className="stack">
+        <p className="eyebrow">
+          Session {session.code} · {date ? longDate(parseDate(date)) : DAY_NAMES[session.weekday - 1]}
+        </p>
+        <h1 ref={heading} tabIndex={-1}>
+          {session.name}
+        </h1>
+        <p className="muted">
+          {session.focus} · about {session.minutes} min
+        </p>
+      </header>
+
+      <nav className="week-tabs" aria-label="Weeks">
+        {program.weeks.map((w) => (
+          <a
+            key={w.number}
+            href={`#/session/${session.id}/week/${w.number}`}
+            className="week-tab"
+            aria-current={w.number === week.number ? 'page' : undefined}
+          >
+            Week {w.number}
+          </a>
+        ))}
+      </nav>
+      <p className="note">
+        <strong>{week.label}.</strong> {week.note}
+      </p>
+      {usesEffort && (
+        <p className="muted small">“In reserve” is how many more reps you could have done when you stop the set.</p>
+      )}
+
+      <ol className="slots">
+        {session.slots.map((slot) => (
+          <SlotRow key={slot.id} slot={slot} sets={targets.get(slot.id)?.sets ?? slot.sets} rir={targets.get(slot.id)?.rir ?? null} />
+        ))}
+      </ol>
+    </main>
+  );
+}
+
+function SlotRow({ slot, sets, rir }: { slot: ProgramSlot; sets: number; rir: number | null }) {
+  const details = [
+    sets === 1 && slot.target.unit !== 'reps' ? target(slot.target) : `${sets} × ${target(slot.target)}`,
+    rir === null ? null : `${rir} in reserve`,
+    sets > 1 || slot.superset !== null ? `rest ${duration(slot.rest_seconds)}` : null,
+  ].filter((part) => part !== null);
+
+  return (
+    <li className={slot.superset ? 'slot slot--superset' : 'slot'}>
+      <div className="slot-head">
+        <a className="slot-name" href={`#/exercise/${slot.exercise.slug}`}>
+          {slot.exercise.name}
+        </a>
+        {slot.superset && <span className="pill">Superset {slot.superset}</span>}
+      </div>
+      <p className="slot-prescription">{details.join(' · ')}</p>
+      {slot.note && <p>{slot.note}</p>}
+      <p className="muted small">{slot.reason}</p>
+    </li>
+  );
+}
+
+function ExerciseView({ slug }: { slug: string }) {
+  const [exercise, setExercise] = useState<Exercise | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    setExercise(null);
+    setError(null);
+    getExercise(slug)
+      .then(({ exercise }) => {
+        if (live) {
+          setExercise(exercise);
+        }
+      })
+      .catch((e: unknown) => live && setError(message(e)));
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [exercise]);
+
+  const back = () => {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.hash = '#/';
+    }
+  };
+
+  return (
+    <main className="page">
+      <nav className="top-nav">
+        <button type="button" className="button--text" onClick={back}>
+          ‹ Back
+        </button>
+      </nav>
+      {error !== null && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      {exercise === null && error === null && <div aria-busy="true" />}
+      {exercise !== null && (
+        <>
+          <header className="stack">
+            <h1 ref={heading} tabIndex={-1}>
+              {exercise.name}
+            </h1>
+            <dl className="facts">
+              {exercise.primary_muscle && (
+                <div>
+                  <dt>Works</dt>
+                  <dd>{exercise.primary_muscle.label}</dd>
+                </div>
+              )}
+              {exercise.secondary_muscles.length > 0 && (
+                <div>
+                  <dt>Also</dt>
+                  <dd>{exercise.secondary_muscles.map((m) => m.label.toLowerCase()).join(', ')}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Equipment</dt>
+                <dd>{exercise.equipment.length === 0 ? 'None' : exercise.equipment.map((e) => e.label).join(', ')}</dd>
+              </div>
+            </dl>
+          </header>
+          {exercise.cues.length > 0 && (
+            <section className="card stack">
+              <h2>Form cues</h2>
+              <ul className="cues">
+                {exercise.cues.map((cue) => (
+                  <li key={cue}>{cue}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section className="card stack">
+            <h2>Step by step</h2>
+            {exercise.instructions.length === 0 ? (
+              <p className="muted">Instructions for this exercise are still to come.</p>
+            ) : (
+              <ol className="steps">
+                {exercise.instructions.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  );
+}
+
+// Routing: the hash, split into parts. A new view starts at the top.
+
+function useRoute(): string[] {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const changed = () => {
+      setHash(window.location.hash);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', changed);
+    return () => window.removeEventListener('hashchange', changed);
+  }, []);
+  return hash
+    .replace(/^#\/?/, '')
+    .split('/')
+    .filter((part) => part !== '')
+    .map(decodeURIComponent);
+}
+
+function useFocusOnMount() {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return ref;
+}
+
+function weekNumber(part: string | undefined, program: Program | null): number {
+  const n = Number(part);
+  const count = program?.weeks.length ?? 4;
+  return Number.isInteger(n) && n >= 1 && n <= count ? n : 1;
+}
+
+/** The week a started program is in today: 1 before it starts, the last one after it ends. */
+function currentWeek(program: Program, today: string): number {
+  if (program.start_date === null) {
+    return 1;
+  }
+  const days = Math.floor((parseDate(today).getTime() - parseDate(program.start_date).getTime()) / 86_400_000);
+  return Math.min(Math.max(Math.floor(days / 7) + 1, 1), program.weeks.length || 1);
+}
+
+// Formatting
+
+function target(t: Target): string {
+  const range = (format: (n: number) => string) =>
+    t.min === t.max ? format(t.max) : `${format(t.min)}–${format(t.max)}`;
+  switch (t.unit) {
+    case 'reps':
+      return range(String);
+    case 'metres':
+      return `${range(String)} m`;
+    case 'seconds':
+      // Long efforts read better in minutes.
+      return t.min >= 120 && t.min % 60 === 0 && t.max % 60 === 0
+        ? `${range((n) => String(n / 60))} min`
+        : `${range(String)} s`;
+  }
+}
+
+function duration(seconds: number): string {
+  const nbsp = '\u00a0';
+  if (seconds < 120) {
+    return `${seconds}${nbsp}s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (rest === 0) {
+    return `${minutes}${nbsp}min`;
+  }
+  return rest === 30 ? `${minutes}½${nbsp}min` : `${minutes}${nbsp}min ${rest}${nbsp}s`;
+}
+
+function summary(quiz: Quiz): string {
+  const label = (id: string, value: Answer | undefined) =>
+    quiz.questions.find((q) => q.id === id)?.options.find((o) => o.value === value)?.label;
+  return [
+    label('goal', quiz.answers.goal),
+    `${String(quiz.answers.days_per_week)} days a week`,
+    label('session_minutes', quiz.answers.session_minutes),
+  ]
+    .filter((part) => part !== undefined)
+    .join(' · ');
+}
+
+function message(e: unknown): string {
+  return e instanceof ApiError || e instanceof Error ? e.message : 'Something went wrong. Try again.';
+}
+
+// Dates are calendar days (YYYY-MM-DD) in the person's own time zone.
+
+function parseDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+}
+
+function isoDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+function mondayOf(date: Date): Date {
+  return addDays(date, -((date.getDay() + 6) % 7));
+}
+
+function longDate(date: Date): string {
+  return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function weekRange(monday: string): string {
+  const start = parseDate(monday);
+  const end = addDays(start, 6);
+  const format = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return `${format(start)} to ${format(end)}`;
+}

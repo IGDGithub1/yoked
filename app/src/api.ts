@@ -171,3 +171,107 @@ export function fieldError(error: unknown, id: string): string | null {
   const message = (fields as Record<string, unknown>)[id];
   return typeof message === 'string' ? message : null;
 }
+
+// Programs. Making one takes a minute or so: the server answers at once with a program that is
+// generating, and the app polls until it is a draft or has failed.
+
+export type Target = { unit: 'reps' | 'seconds' | 'metres'; min: number; max: number };
+
+export type ProgramSlot = {
+  id: number;
+  position: number;
+  exercise: { slug: string; name: string; category: string };
+  sets: number;
+  target: Target;
+  /** Reps in reserve in the hardest week; each week's own figure is in its targets. */
+  rir: number | null;
+  rest_seconds: number;
+  superset: string | null;
+  note: string | null;
+  reason: string;
+};
+
+export type ProgramSession = {
+  id: number;
+  code: string;
+  kind: 'training' | 'cardio';
+  name: string;
+  focus: string;
+  /** ISO day: 1 is Monday. */
+  weekday: number;
+  minutes: number;
+  slots: ProgramSlot[];
+};
+
+export type ProgramWeek = {
+  number: number;
+  label: string;
+  note: string;
+  deload: boolean;
+  /** The Monday the week starts on, once the program has started. */
+  starts_on: string | null;
+  days: { session_id: number; date: string | null }[];
+  targets: { slot_id: number; sets: number; rir: number | null }[];
+};
+
+export type Failure = { code: string; message: string; revision: boolean };
+
+export type Program = {
+  id: number;
+  status: 'generating' | 'draft' | 'failed' | 'active' | 'archived';
+  rationale: string | null;
+  revises_id: number | null;
+  revision_note: string | null;
+  start_date: string | null;
+  created_at: string;
+  finished_at: string | null;
+  started_at: string | null;
+  answers: Answers;
+  failure: Failure | null;
+  sessions: ProgramSession[];
+  weeks: ProgramWeek[];
+};
+
+export type CurrentProgram = { program: Program | null; failure: Failure | null };
+
+export function getCurrentProgram(): Promise<CurrentProgram> {
+  return send<CurrentProgram>('GET', 'programs/current');
+}
+
+export function getProgram(id: number): Promise<{ program: Program }> {
+  return send<{ program: Program }>('GET', `programs/${id}`);
+}
+
+export function makeProgram(): Promise<{ program: Program }> {
+  return send<{ program: Program }>('POST', 'programs');
+}
+
+export function reviseProgram(id: number, note: string): Promise<{ program: Program }> {
+  return send<{ program: Program }>('POST', `programs/${id}/revise`, { note });
+}
+
+export function startProgram(id: number, week: 'this' | 'next'): Promise<{ program: Program }> {
+  return send<{ program: Program }>('POST', `programs/${id}/start`, { week });
+}
+
+export type Named = { value: string; label: string };
+
+export type Exercise = {
+  slug: string;
+  name: string;
+  category: string;
+  pattern: string;
+  level: string | null;
+  load_type: string;
+  programmable: boolean;
+  equipment: Named[];
+  primary_muscle: Named | null;
+  secondary_muscles: Named[];
+  cues: string[];
+  instructions: string[];
+  aliases: string[];
+};
+
+export function getExercise(slug: string): Promise<{ exercise: Exercise }> {
+  return send<{ exercise: Exercise }>('GET', `exercises/${encodeURIComponent(slug)}`);
+}
