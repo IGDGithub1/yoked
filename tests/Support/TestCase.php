@@ -17,6 +17,8 @@ abstract class TestCase extends BaseTestCase
     protected Db $db;
     protected FrozenClock $clock;
 
+    private ?string $storage = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -24,7 +26,43 @@ abstract class TestCase extends BaseTestCase
         $this->db = Db::fromConfig($config);
         TestDatabase::truncate($this->db);
         $this->clock = new FrozenClock('2027-01-04 12:00:00');
-        $this->app = new App($config, $this->db, TestDatabase::root(), $this->clock);
+        $this->app = $this->makeApp();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->storage !== null) {
+            self::removeTree($this->storage);
+        }
+        parent::tearDown();
+    }
+
+    /**
+     * An App on the test database and clock, with its own temporary storage folder.
+     *
+     * @param array<string, mixed> $overrides config keys to replace, such as ['env' => 'dev']
+     */
+    protected function makeApp(array $overrides = []): App
+    {
+        $this->storage ??= sys_get_temp_dir() . '/yoked-test-' . bin2hex(random_bytes(4));
+        $config = TestDatabase::config(['storage' => $this->storage, ...$overrides]);
+        return $this->app = new App($config, $this->db, TestDatabase::root(), $this->clock);
+    }
+
+    private static function removeTree(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($items as $item) {
+            /** @var \SplFileInfo $item */
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($dir);
     }
 
     /** A new browser: its own session and cookie jar. */

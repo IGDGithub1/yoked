@@ -12,9 +12,10 @@ use Yoked\Db\Migrator;
 
 final class TestDatabase
 {
-    public static function config(): Config
+    /** @param array<string, mixed> $overrides top-level keys to replace, such as 'env' */
+    public static function config(array $overrides = []): Config
     {
-        return new Config([
+        return new Config([...[
             'env' => 'test',
             'db'  => [
                 'host' => self::env('YOKED_TEST_DB_HOST'),
@@ -24,7 +25,7 @@ final class TestDatabase
                 'pass' => self::env('YOKED_TEST_DB_PASS'),
             ],
             'session' => ['secure' => true],
-        ]);
+        ], ...$overrides]);
     }
 
     public static function rebuild(): void

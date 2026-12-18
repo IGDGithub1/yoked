@@ -24,4 +24,7 @@ try {
     return;
 }
 
-$app->handle(Request::fromGlobals(), new NativeSession($app->config->bool('session.secure', true)))->send();
+$session  = new NativeSession($app->config->bool('session.secure', true));
+$response = $app->handle(Request::fromGlobals(), $session);
+$response->send();
+$response->finish($session);

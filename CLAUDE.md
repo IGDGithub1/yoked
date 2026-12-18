@@ -11,8 +11,8 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
 
 - Done: accounts (sign-in, remember-me, CSRF, rate limiting), migrations, health check, CI,
   deploys to dev and production, an app shell (sign-in, a home placeholder) in the chosen look.
-- Next: step 1, "Your program" (`docs/specs/01-your-program.md`). Its open questions need the
-  owner's answers before work starts.
+- In progress: step 1, "Your program" (`docs/specs/01-your-program.md`). Its questions are
+  answered; the decisions are at the end of the spec.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.

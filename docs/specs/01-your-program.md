@@ -1,7 +1,7 @@
 # Step 1: Your program
 
-**Status: draft for review.** Nothing in this document is built yet beyond accounts. The questions
-at the end need answers before work starts.
+**Status: approved, in progress.** The owner answered the open questions in December 2026; the
+answers are under "Decisions" at the end.
 
 ## Goal
 
@@ -219,13 +219,13 @@ program**, and the same again for each revision. A repair round adds up to one m
 with a few revisions each, step 1 should cost a few dollars in total. The `ai_calls` table gives
 the real numbers.
 
-## Questions for you
+## Decisions
 
-1. **The quiz.** Is anything missing from the 14 questions, or anything you would cut?
-2. **The week-to-week scheme.** Is it right that code picks it from experience (with a lighter
-   fourth week for anyone past six months), rather than Claude choosing per person?
-3. **Start date.** Next Monday by default, with "start this week" as the other choice: right?
-4. **No exercise images** in step 1 (their license is unclear), with short cues and the
-   public-domain instructions instead. Acceptable, or should finding images be part of step 1?
-5. **The programmable list.** I will draft the ~200 exercises; do you want to review the list,
-   or judge it through the programs it produces?
+Answered by the owner, December 2026.
+
+1. **The quiz:** the 14 questions as written.
+2. **The week-to-week scheme:** code picks it from experience, as in the table above.
+3. **Start date:** next Monday by default, with "start this week" as the other choice.
+4. **Images:** none in step 1. Cues and the public-domain instructions instead; images come later.
+5. **The programmable list:** the owner reviews the drafted list before programs are generated
+   from it.

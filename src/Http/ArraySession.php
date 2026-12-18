@@ -38,6 +38,10 @@ final class ArraySession implements Session
         $this->generation++;
     }
 
+    public function close(): void
+    {
+    }
+
     /** How many times the id has changed. Tests use it to prove sign-in regenerates. */
     public function generation(): int
     {

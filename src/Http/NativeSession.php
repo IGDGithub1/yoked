@@ -57,6 +57,14 @@ final class NativeSession implements Session
         $this->started = false;
     }
 
+    public function close(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $this->started = false;
+    }
+
     private function start(): void
     {
         if ($this->started || session_status() === PHP_SESSION_ACTIVE) {

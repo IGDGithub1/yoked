@@ -15,6 +15,7 @@ use Yoked\Http\Request;
 use Yoked\Http\Response;
 use Yoked\Http\Router;
 use Yoked\Http\Session;
+use Yoked\Routes\DevRoutes;
 use Yoked\Routes\HealthRoutes;
 use Yoked\Routes\SessionRoutes;
 use Yoked\Security\Csrf;
@@ -47,6 +48,9 @@ final class App
         $this->router = new Router();
         HealthRoutes::register($this->router, $this);
         SessionRoutes::register($this->router, $this);
+        if ($config->env() === 'dev') {
+            DevRoutes::register($this->router, $this);
+        }
     }
 
     public static function boot(string $root): self
@@ -54,6 +58,16 @@ final class App
         date_default_timezone_set('UTC');
         $config = Config::load(Config::pathFor($root));
         return new self($config, Db::fromConfig($config), $root);
+    }
+
+    /**
+     * Files the app writes, outside the web root: <site>/storage on the server. Tests point
+     * `storage` in the config at a temporary folder.
+     */
+    public function storagePath(string $sub = ''): string
+    {
+        $base = rtrim($this->config->string('storage', $this->root . '/storage'), '/');
+        return $sub === '' ? $base : $base . '/' . $sub;
     }
 
     public function migrator(): Migrator

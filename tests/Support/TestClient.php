@@ -26,6 +26,16 @@ final class TestClient
 
     public string $ip = '203.0.113.7';
 
+    /**
+     * Work a response carries for after it is sent runs as soon as the response comes back,
+     * as it would on the server. Set false to hold it in $deferred and run it by hand, to see
+     * the state in between.
+     */
+    public bool $runAfterWork = true;
+
+    /** @var list<Response> */
+    public array $deferred = [];
+
     public function __construct(private readonly App $app)
     {
         $this->session = new ArraySession();
@@ -61,6 +71,16 @@ final class TestClient
         return $this->post('session', ['email' => $email, 'password' => $password, 'remember' => $remember]);
     }
 
+    /** Run the after-work held back while $runAfterWork was false. */
+    public function runDeferred(): void
+    {
+        $deferred = $this->deferred;
+        $this->deferred = [];
+        foreach ($deferred as $response) {
+            $response->runAfter();
+        }
+    }
+
     /** The same browser after it was closed: cookies survive, the session does not. */
     public function reopen(): void
     {
@@ -88,6 +108,13 @@ final class TestClient
             $this->ip,
         );
         $response = $this->app->handle($request, $this->session);
+        if ($response->after !== []) {
+            if ($this->runAfterWork) {
+                $response->runAfter();
+            } else {
+                $this->deferred[] = $response;
+            }
+        }
 
         foreach ($response->cookies as $cookie) {
             if ($cookie->isDeletion()) {

@@ -23,4 +23,7 @@ interface Session
 
     /** Drop all data and the session itself. */
     public function destroy(): void;
+
+    /** Save and release the session, so another request from the same browser can use it. */
+    public function close(): void;
 }
