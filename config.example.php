@@ -23,6 +23,8 @@ return [
     ],
 
     'anthropic' => [
+        // Needed only for writing programs. A separate key per site keeps dev and production
+        // spend apart.
         'api_key' => '',
         'model'   => 'claude-opus-5-5',
     ],

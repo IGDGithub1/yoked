@@ -56,15 +56,26 @@ migrations.
    *Security → HTTPS Enforce*: on.
 3. **Database user.** *Site → MySQL → Users*: create a user, give it all privileges on the dev
    database, and keep the password for `config.php`.
-4. **Deploy key.** On your own computer:
+4. **Deploy key.** On your own computer, in Terminal (Mac, Linux) or PowerShell (Windows):
 
    ```bash
-   ssh-keygen -t ed25519 -N "" -C "yoked deploy" -f yoked-deploy
+   ssh-keygen -t ed25519 -C "yoked deploy" -f yoked-deploy
    ```
 
-   That makes `yoked-deploy` (private) and `yoked-deploy.pub` (public). In *Devs → SSH Keys
-   Manager → Import*, paste the contents of `yoked-deploy.pub`. GitHub cannot type a passphrase,
-   so this key has none; keep the private half only in GitHub secrets, then delete the local copy.
+   When it asks for a passphrase, press **Enter** twice to leave it empty: GitHub cannot type a
+   passphrase. Do not use `-N ""` to skip the question: Windows PowerShell drops the empty
+   argument and the command fails.
+
+   That makes two files in the current folder: `yoked-deploy` (private) and `yoked-deploy.pub`
+   (public). In *Devs → SSH Keys Manager → Import*, paste the contents of `yoked-deploy.pub`
+   (open it in a text editor; it is one line starting `ssh-ed25519`).
+
+   Keep the private file somewhere safe, such as a password manager, until it is in GitHub
+   secrets (below). Then delete the local copy. Never paste it into a chat or an email.
+
+   On Windows, if PowerShell says `ssh-keygen` is not recognised: *Settings → System → Optional
+   features → Add a feature → OpenSSH Client*, then open a new PowerShell window. Git Bash, which
+   comes with Git for Windows, also has it.
 5. **SSH details.** *Devs → SSH Keys Manager → (the key) → SSH Credentials* shows the host,
    username and port (usually 18765). Record the server's host key:
 
@@ -80,16 +91,19 @@ migrations.
    ```
 
    If it is not 8.4, find the 8.4 binary (`ls /usr/local/php*/bin/php`) and set `PHP_BIN` below.
-7. **config.php.** Still over SSH, in the site folder (the one that contains `public_html`):
+7. **config.php.** Start from `config.example.php` in this repo. Fill in the database name, user
+   and password. Keep `'env' => 'dev'`. The Anthropic API key can stay empty until the app
+   needs it. Then put the file in the site folder: the one that *contains* `public_html`, never
+   inside it. Either:
+   - *Site → File Manager*: open the site folder, upload `config.php`, then right-click it →
+     *Change Permissions* → `600`; or
+   - over SSH:
 
-   ```bash
-   cd ~/www/dev.yoked.lil-boxes.com
-   nano config.php
-   chmod 600 config.php
-   ```
-
-   Paste `config.example.php` from this repo and fill in the database name, user and password,
-   and the Anthropic API key. Keep `'env' => 'dev'`.
+     ```bash
+     cd ~/www/dev.yoked.lil-boxes.com
+     nano config.php
+     chmod 600 config.php
+     ```
 8. **Caching.** If SiteGround's Dynamic Cache is on for the subdomain (*Speed → Caching*), exclude
    `/api` from it. The app already marks every API response as not cacheable.
 

@@ -10,11 +10,11 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
 ## Current state
 
 - Done: accounts (sign-in, remember-me, CSRF, rate limiting), migrations, health check, CI,
-  deploys to dev and production, a deliberately plain app shell.
+  deploys to dev and production, an app shell (sign-in, a home placeholder) in the chosen look.
 - Next: step 1, "Your program" (`docs/specs/01-your-program.md`). Its open questions need the
   owner's answers before work starts.
-- The visual design is being chosen. Do not invent a palette or type scale in the app until a
-  direction is approved. The first version's look is not to be reused.
+- The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
+  rules for yellow. The app icon is not chosen yet. The first version's look is not to be reused.
 
 ## Stack
 

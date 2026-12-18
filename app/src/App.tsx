@@ -26,9 +26,11 @@ export function App() {
       return <main className="page" aria-busy="true" />;
     case 'offline':
       return (
-        <main className="page">
-          <p role="alert">{state.message}</p>
-          <button type="button" onClick={load}>
+        <main className="page page--centered">
+          <p className="alert" role="alert">
+            {state.message}
+          </p>
+          <button type="button" className="button button--soft" onClick={load}>
             Try again
           </button>
         </main>
@@ -64,10 +66,13 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   };
 
   return (
-    <main className="page">
-      <h1>Yoked</h1>
+    <main className="page page--centered">
+      <div>
+        <h1 className="wordmark">Yoked</h1>
+        <p className="muted">Sign in to your training.</p>
+      </div>
       <form onSubmit={submit} noValidate>
-        <label>
+        <label className="field">
           Email
           <input
             type="email"
@@ -77,7 +82,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
             required
           />
         </label>
-        <label>
+        <label className="field">
           Password
           <input
             type="password"
@@ -91,8 +96,12 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           Keep me signed in on this device
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="button" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
@@ -114,11 +123,19 @@ function Home({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
 
   return (
     <main className="page">
-      <h1>Hi, {user.display_name}</h1>
-      <p>Your program will live here.</p>
-      <button type="button" onClick={leave} disabled={busy}>
-        Sign out
-      </button>
+      <header className="home-header">
+        <div>
+          <p className="eyebrow">Your program</p>
+          <h1>Hi, {user.display_name}</h1>
+        </div>
+        <button type="button" className="button--text" onClick={leave} disabled={busy}>
+          Sign out
+        </button>
+      </header>
+      <section className="card">
+        <p>Your program will live here.</p>
+        <p className="muted">A short quiz comes first, then a four-week plan written for you.</p>
+      </section>
     </main>
   );
 }

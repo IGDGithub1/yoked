@@ -1,11 +1,51 @@
 /*
- * Deliberately plain. The visual direction is still being chosen; until it is, the app uses
- * system fonts and the browser's own light/dark colours so nothing here needs undoing later.
+ * Yoked's look: A's layout with violet, and yellow for wins. docs/DESIGN.md has the rules,
+ * including where yellow may and may not go. Use these tokens; do not add colours inline.
  */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/inter-tight';
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Surfaces */
+  --ground: #f6f4ff; /* page background */
+  --surface: #ffffff; /* cards */
+  --field: #f3f0ff; /* steppers and other filled controls */
+  --tint: #ece7ff; /* selected items, today's row */
+  --line: #e4e0f5; /* card borders */
+  --divider: #efecfa; /* rows inside a card */
+  --field-border: #8e86b8; /* inputs: 3.4:1 on white, so the field is visible */
+
+  /* Text */
+  --ink: #1c1645; /* 15:1 on ground */
+  --muted: #5e5a7a; /* 6.0:1 on ground */
+
+  /* Accents */
+  --violet: #6d4aff; /* main buttons, done marks; white text on it is 5.2:1 */
+  --violet-ink: #5433e0; /* links, text on tint (6.0:1) */
+  --yellow: #ffd43b; /* wins and live moments; always a fill with ink text, or a mark on ink */
+  --yellow-soft: #fff4c2;
+  --danger: #b4213a; /* 5.8:1 on danger-tint */
+  --danger-tint: #ffedef;
+
+  /* Type */
+  --font-display: 'Inter Tight Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Shape */
+  --radius-s: 10px;
+  --radius-m: 14px;
+  --radius-l: 20px;
+  --radius-button: 16px;
+
+  color-scheme: light;
+  font-family: var(--font-body);
+  font-size: 100%;
   line-height: 1.5;
+  color: var(--ink);
+  background: var(--ground);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
 }
 
 * {
@@ -14,38 +54,201 @@
 
 body {
   margin: 0;
+  min-height: 100dvh;
 }
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+h1 {
+  font-size: 2rem;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--violet-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+
+/* Layout */
 
 .page {
   max-width: 28rem;
   margin: 0 auto;
-  padding: max(2rem, env(safe-area-inset-top)) 1.25rem 2rem;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(2rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
+
+.page--centered {
+  min-height: 100dvh;
+  justify-content: center;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  padding: 1rem;
+}
+
+.eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Wordmark: placeholder until the icon is chosen. */
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.wordmark + p {
+  margin-top: 0.5rem;
+}
+
+/* Forms */
 
 form {
   display: grid;
   gap: 1rem;
 }
 
-label {
+.field {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-label.check {
+.field input {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--ink);
+  height: 3.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.field input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--violet);
+}
+
+.check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
 }
 
-input[type='email'],
-input[type='password'] {
-  font: inherit;
-  padding: 0.6rem 0.75rem;
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--violet);
 }
+
+.alert {
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-m);
+  background: var(--danger-tint);
+  color: var(--danger);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* Buttons */
 
 button {
   font: inherit;
-  padding: 0.6rem 1rem;
-  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.button {
+  height: 3.5rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--violet);
+  color: #ffffff;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--violet-ink);
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.button--soft {
+  background: var(--tint);
+  color: var(--violet-ink);
+}
+
+.button--soft:hover:not(:disabled) {
+  background: #e2dbff;
+}
+
+.button--text {
+  height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 0;
+  background: none;
+  color: var(--violet-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* Home */
+
+.home-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.card p + p {
+  margin-top: 0.25rem;
 }
