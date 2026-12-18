@@ -18,7 +18,8 @@ request from a fork can never reach a server.
 2. Builds a release: PHP packages without dev tools, the built app, and a `build.json` naming the
    commit.
 3. Copies it to `<site>/.deploy/` over SSH and runs `bin/deploy-remote.sh` there, which:
-   - runs database migrations using the **new** code, before switching to it;
+   - runs database migrations using the **new** code, before switching to it, then makes the
+     exercise tables match `database/seed/exercises.json`;
    - swaps `src/`, `vendor/`, `bin/`, `database/` for the new ones, keeping the old ones in
      `<site>/.deploy/previous`;
    - copies the new files into `public_html`, removing files an earlier release put there and
@@ -32,7 +33,7 @@ there (for example `.well-known`).
 
 **Migrations must not break the code that is still running.** Add tables and columns freely.
 Drop or rename one only in a later release, once no code reads it. A rollback does not undo
-migrations.
+migrations or the exercise seed.
 
 ## Site folder layout
 
@@ -180,6 +181,8 @@ Same steps as dev, with these differences:
 - **A deploy fails before "Migrate and switch"**: nothing on the server changed.
 - **A migration fails**: the old code is still running. The workflow log shows which file and
   statement failed. Fix it in a new commit.
+- **The exercise seed fails**: the old code is still running and the library is unchanged. The
+  log lists every row to fix in `database/seed/exercises.json`.
 - **The health check fails**: the deploy rolled itself back. Look at the health output in the log
   and at the PHP error log (*Site Tools → Statistics → Error Log*).
 - **Roll back by hand** (one step back, from a checkout of this repo):
@@ -199,6 +202,7 @@ composer install
 cd app && npm ci && npm run build && cd ..
 cp config.example.php config.php     # point it at a local database; set session.secure to false for http
 php bin/migrate.php
+php bin/seed-exercises.php
 php bin/user.php create --email=you@example.com --name="You"
 php -S 127.0.0.1:8080 bin/dev-router.php
 ```

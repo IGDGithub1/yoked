@@ -8,13 +8,14 @@
 #   1. unpacks it to <site>/.deploy/incoming
 #   2. runs migrations with the NEW code against the live database, before switching. So a
 #      migration must keep the running (old) code working: add tables and columns; drop or
-#      rename only in a later release, once nothing reads them.
+#      rename only in a later release, once nothing reads them. Then it seeds the exercise
+#      library from database/seed/exercises.json (bin/seed-exercises.php).
 #   3. swaps the code folders, keeping the old ones in <site>/.deploy/previous
 #   4. copies the new public_html files over the live ones. Files the host put there
 #      (.well-known and the like) are never touched; files an earlier release published and
 #      this one does not are removed.
 #
-# rollback puts back what step 3 and 4 replaced. It does not undo migrations (see step 2).
+# rollback puts back what step 3 and 4 replaced. It does not undo migrations or the seed (step 2).
 #
 # Never touched: config.php, storage/, and anything in public_html that a release did not put there.
 set -euo pipefail
@@ -80,6 +81,9 @@ case "$action" in
 
     echo "deploy: migrating"
     YOKED_CONFIG="$site/config.php" "$php" "$incoming/bin/migrate.php"
+
+    echo "deploy: seeding the exercise library"
+    YOKED_CONFIG="$site/config.php" "$php" "$incoming/bin/seed-exercises.php"
 
     echo "deploy: switching code"
     rm -rf "$previous"

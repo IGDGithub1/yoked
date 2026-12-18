@@ -144,26 +144,21 @@ picks up waiting generations every minute.
 
 ## The exercise library
 
-`database/seed/exercises.json` holds 1002 exercises from the first version (its README says
-where they came from). Before step 1 uses them:
+Done. `database/seed/exercises.json` holds 981 exercises, cleaned up from the first version's
+1002 (`database/seed/README.md` lists every change). `bin/seed-exercises.php` loads it into the
+`exercises` and `exercise_aliases` tables. It checks every row first, can be run again safely,
+and runs on every deploy after migrations.
 
-1. **Import** into an `exercises` table (plus `exercise_aliases`) with a seed script that can be
-   run again safely.
-2. **Clean up** the known problems:
-   - duplicate pairs such as push-up / pushups and pull-up / pullups: merge them, keep one, alias
-     the other;
-   - 5 aliases that point at the wrong exercise;
-   - the main lifts (bench press, overhead press, deadlift and others) have no level;
-   - 3 Olympic lifts that slipped through: remove them;
-   - `box` and `plyo_box` are the same equipment: merge;
-   - wrong `load_type` on a few rows (monster walk, lunge sprint, side-hop sprint);
-   - `mechanic` disagrees with `pattern` in about 75 rows: drop `mechanic` and use `pattern`.
-3. **Mark a programmable set** of about 200 well-known exercises that Claude may prescribe. The
-   other 800 stay in the library for later (search, logging an extra exercise, swaps). A smaller,
-   familiar list makes better programs and a smaller prompt.
-4. **Cues.** Each programmable exercise gets two or three short form cues, written once by Claude
-   in a single batch run, reviewed by a person, and stored in the table. The library's longer
-   step-by-step instructions are shown under them where they exist.
+1. **Cleanup.** Duplicate pairs such as push-up / pushups merged (34 in all), wrong aliases fixed,
+   missing levels filled, the Olympic lifts removed, `plyo_box` merged into `box`, wrong load
+   types fixed, `mechanic` dropped in favour of `pattern`.
+2. **Programmable set.** 178 well-known exercises that Claude may prescribe, 16 of them added so
+   every kind of setup has enough choices. The rest stay in the library for search, logging an
+   extra exercise and swaps. A smaller, familiar list makes better programs and a smaller prompt.
+   The owner is reviewing the list.
+3. **Cues** (still to do). Each programmable exercise gets two or three short form cues, written
+   once by Claude in a single batch run, reviewed by a person, and stored in the seed file. The
+   library's longer step-by-step instructions are shown under them where they exist.
 
 **Licensing** (checked December 2026):
 - *free-exercise-db* exercise data, instructions included, is public domain (the Unlicense), so
@@ -176,7 +171,7 @@ where they came from). Before step 1 uses them:
 
 | Table | Holds |
 |---|---|
-| `exercises` | slug, name, category, pattern, primary muscle, secondary muscles, equipment (all required), load type, level, programmable flag, cues, source |
+| `exercises` | slug, name, category, pattern, primary muscle, secondary muscles, equipment (all required), load type, level, programmable flag, cues, instructions, source. Written only by the seeder |
 | `exercise_aliases` | other names for an exercise |
 | `quiz_answers` | the user's current answers (JSON, with a schema version) |
 | `programs` | user, status (generating, draft, failed, active, archived), the answers it was made from, rationale, start date, the draft it revises, prompt version, error |

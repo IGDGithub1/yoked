@@ -32,11 +32,14 @@ vendor/bin/phpunit --filter SessionTest
 cd app && npm run build                # typecheck + build
 php -S 127.0.0.1:8080 bin/dev-router.php
 php bin/migrate.php [--status]
+php bin/seed-exercises.php             # make the exercise tables match the seed file
 php bin/user.php create --email=... --name="..."
 ```
 
 Tests need local MySQL; defaults are in `phpunit.xml.dist` (`yoked_test`, user `yoked`). The test
 bootstrap drops and recreates that database on every run and refuses any name not ending `_test`.
+It seeds the exercise library once; the per-test truncate keeps it. A test that changes the library
+wraps the change in `rolledBack()`.
 
 ## Layout
 
@@ -46,11 +49,12 @@ src/Routes/*Routes.php   one class per area; register() adds its routes
 src/Http/                Request, Response, Router, sessions, cookies, HttpError
 src/Auth/ src/Security/  accounts, remember-me tokens, CSRF, rate limits
 src/Db/                  Db (thin PDO wrapper), Migrator
+src/Exercises/           exercise vocabularies (enums), seed file checks, the Seeder
 public_html/             .htaccess and api/index.php, the only PHP the web server can reach
 bin/                     CLI scripts (they 404 over the web) and deploy scripts
 tests/                   PHPUnit; tests/Support has TestCase, TestClient, FrozenClock
 app/src/                 the React app; api.ts is the only place that calls the server
-database/seed/           exercises.json and its README (provenance, fields, known problems)
+database/seed/           exercises.json, the library's source of truth, and its README (fields, cleanup)
 ```
 
 ## Rules
@@ -84,6 +88,8 @@ database/seed/           exercises.json and its README (provenance, fields, know
 - Never edit an applied migration; add a new one. Number them in sequence.
 - Store times in UTC (the connection sets `time_zone='+00:00'`); convert with the user's
   `timezone` for display.
+- The exercise library comes from `database/seed/exercises.json`, seeded on every deploy. Change
+  the file, never the tables. Keep slugs stable: exercises are referred to by id.
 
 **Hosting quirks**
 - nginx caches `.js`, `.css` and other static files for a year, so built assets must have hashed

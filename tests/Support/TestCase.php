@@ -65,6 +65,24 @@ abstract class TestCase extends BaseTestCase
         rmdir($dir);
     }
 
+    /**
+     * Run $fn in a transaction and roll it back, for tests that change tables the per-test
+     * truncate keeps, such as the exercise library. Code under test that opens its own
+     * transaction joins this one.
+     *
+     * @param \Closure(): void $fn
+     */
+    protected function rolledBack(\Closure $fn): void
+    {
+        try {
+            $this->db->tx(static function () use ($fn): never {
+                $fn();
+                throw new Rollback();
+            });
+        } catch (Rollback) {
+        }
+    }
+
     /** A new browser: its own session and cookie jar. */
     protected function browser(): TestClient
     {

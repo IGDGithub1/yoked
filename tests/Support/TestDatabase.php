@@ -9,6 +9,8 @@ use RuntimeException;
 use Yoked\Config;
 use Yoked\Db\Db;
 use Yoked\Db\Migrator;
+use Yoked\Exercises\Seeder;
+use Yoked\Exercises\SeedFile;
 
 final class TestDatabase
 {
@@ -40,16 +42,22 @@ final class TestDatabase
         $server->exec("DROP DATABASE IF EXISTS `{$name}`");
         $server->exec("CREATE DATABASE `{$name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
 
-        (new Migrator(Db::fromConfig(self::config()), self::root() . '/database/migrations'))->migrate();
+        $db = Db::fromConfig(self::config());
+        (new Migrator($db, self::root() . '/database/migrations'))->migrate();
+        (new Seeder($db))->seed(SeedFile::load(self::root() . '/database/seed/exercises.json'));
     }
 
-    /** Empty every table except the migration record, between tests. */
+    /**
+     * Empty every table between tests, except the migration record and the exercise library,
+     * which is seeded once per run. A test that changes the library does it in a transaction it
+     * rolls back.
+     */
     public static function truncate(Db $db): void
     {
         $tables = $db->all(
             'SELECT table_name AS t FROM information_schema.tables
-             WHERE table_schema = DATABASE() AND table_name <> ? AND table_type = ?',
-            ['schema_migrations', 'BASE TABLE'],
+             WHERE table_schema = DATABASE() AND table_type = ? AND table_name NOT IN (?, ?, ?)',
+            ['BASE TABLE', 'schema_migrations', 'exercises', 'exercise_aliases'],
         );
         $db->run('SET FOREIGN_KEY_CHECKS = 0');
         foreach ($tables as $row) {

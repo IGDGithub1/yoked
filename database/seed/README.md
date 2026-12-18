@@ -1,70 +1,109 @@
 # Exercise library seed (`exercises.json`)
 
-The final exercise library of the classic (pre-alpha) Yoked app: 1002 exercises, sorted by
-`slug`. One object per exercise.
+The exercise library: 981 exercises, one object per exercise. This file is the source of truth.
+`bin/seed-exercises.php` makes the `exercises` and `exercise_aliases` tables match it. The deploy
+runs it after migrations every time, and the test bootstrap runs it once per test run.
 
-## Provenance
+To change the library, edit this file and deploy. The seeder checks every row first (unknown
+fields, unknown values, duplicate names or aliases) and changes nothing if any row is wrong.
 
-Rebuilt offline from git `origin/main` (branch `classic`, commit 3e1da61) into a scratch MySQL
-database, replaying the pipeline in the order the git history shows:
-
-1. `bin/migrate.php`: migrations 001–022. `005_seed.sql` holds the 90 hand-written exercises and
-   53 aliases. All migrations applied unchanged on MySQL 8.0.
-2. `bin/import-exercises.php --commit`: imports `exercises_categorized.json` (1038 rows). 918
-   created, 6 merged onto existing rows as aliases, 114 skipped (strongman, Olympic lifts, sprint
-   drills, compendium aggregates, duplicate slugs, slugs we already had).
-3. `bin/backfill-muscles.php --commit`: muscles and level, from the matched source row.
-4. `bin/fix-duplicates.php --commit`: folds 6 plural duplicates into the original slug (the loser's
-   name and slug become aliases). Also fixes two muscles.
-5. `bin/backfill-muscles.php --commit` again. Commit bad0d5f re-ran it to fill `level`. This run
-   gives the 504 / 245 / 44 level counts that the old code and commit message quote.
-6. `fix-duplicates.php --commit` again. Step 5 overwrote one of the corrections from step 4
-   (`cable-hip-adduction` went back to `quadriceps`), so this restores it to `adductors`. This is the
-   only place the seed differs from a literal replay.
+- **Keep slugs stable.** An exercise keeps its database id for as long as its slug is in the
+  file, and programs and logs refer to that id.
+- **Removing a slug deletes the exercise.** Once programs refer to exercises, the database will
+  refuse to delete one that is in use, and the seed rolls back. To retire an exercise that is in
+  use, keep it and set `programmable` to `false`.
 
 ## Fields
 
 | field | type | meaning |
 |---|---|---|
-| `slug` | string | Canonical id. Unique. |
-| `name` | string | Display name. Unique. |
-| `category` | enum | `strength` 601, `mobility` 140, `activity` 118, `core` 90, `cardio` 53. Activities could be logged but were never prescribed, except on an outdoors day. Mobility was only for warm-ups. |
-| `pattern` | enum | Movement pattern. Used as the buddy skeleton slot and as the compound/accessory split. `isolation` 240, `cardio` 163, `other` 129, `horizontal_push` 81, `flexion` 72, `squat` 58, `horizontal_pull` 56, `hinge` 53, `vertical_push` 45, `plyometric` 30, `vertical_pull` 27, `lunge` 21, `anti_extension` 7, `anti_lateral_flexion` 7, `anti_rotation` 7, `carry` 4, `extension` 2. |
-| `mechanic` | enum or null | `compound` 414, `isolation` 293, null 295. **The table has no such column.** This value is copied straight from the source row's `mechanic` and the old app never read it. It contradicts `pattern` in about 75 rows (for example 28 `isolation` patterns marked compound, and `plank` marked isolation). For pattern logic, use `pattern`. |
-| `level` | enum or null | Skill floor: `beginner` 504, `intermediate` 245, `expert` 44, null 209. Null means unknown or not applicable (activities, most cardio, and the 57 originals with no source match). Null is never treated as "easy". |
-| `load_type` | enum | What the log screen asks for: `weight` 551, `time` 311, `bodyweight` 130, `distance` 9, `assisted` 1 (load taken off, as on an assisted machine). |
-| `equipment` | string[] | **Everything listed is required (AND).** `[]` means no equipment, which is 364 rows. Tokens: `barbell` 156, `dumbbell` 136, `cable_tower` 87, `kettlebell` 37, `selectorized` 31, `resistance_band` 25, `smith_machine` 19, `medicine_ball` 18, `foam_roller` 15, `pull_up_bar` 13, `exercise_ball` 12, `plate_loaded` 12, `plate` 10, `plyo_box` 9, `bench` 8, `trx` 7, `rack` 6, `upright_bike` 5, `rower` 5, `elliptical` 5, `treadmill` 5, `dip_station` 4, `back_ext_bench` 3, `leg_press` 3, `ab_wheel` 2, `battle_ropes` 2, `hurdle` 2, `hack_squat` 2, `jump_rope` 2, `assisted_machine` 1, `balance_board` 1, `dowel` 1, `incline_bench` 1, `cone` 1, `furniture_sliders` 1, `recumbent_bike` 1, `gymnastic_rings` 1, `climbing_rope` 1, `head_harness` 1, `stair_machine` 1, `box` 1, `pool` 1, `trap_bar` 1. |
-| `primary_muscles` | string[] (0 or 1) | Stored as one nullable ENUM. Empty for 169 rows: 118 activities, 35 cardio, 16 mobility. |
-| `secondary_muscles` | string[] | Up to ten. The old app's scripts wrote this field but no app code read it. |
-| `aliases` | string[] | Other names that resolve to this exercise, sorted. 67 in total. |
-| `source` | object or null | The `exercises_categorized.json` row this exercise came from or was matched to. Null for 57 of the 90 originals. |
+| `slug` | string | Canonical id: lowercase letters and digits joined by hyphens, at most 80 characters. Unique. |
+| `name` | string | Display name, at most 120 characters. Unique, ignoring case. |
+| `category` | enum | `strength` 584, `mobility` 138, `activity` 118, `core` 88, `cardio` 53. Programs use strength, core and cardio. Mobility is for warm-ups. Activities (sports, chores) can be logged but are never prescribed. |
+| `pattern` | enum | Movement pattern: `isolation` 238, `cardio` 163, `other` 128, `horizontal_push` 75, `flexion` 71, `squat` 58, `horizontal_pull` 53, `hinge` 48, `vertical_push` 43, `plyometric` 32, `vertical_pull` 25, `lunge` 22, `anti_extension` 7, `anti_lateral_flexion` 7, `anti_rotation` 6, `carry` 3, `extension` 2. |
+| `level` | enum or null | Skill floor: `beginner` 525, `intermediate` 244, `expert` 41, null 171. Null means unknown or not applicable. It is never read as "easy". |
+| `load_type` | enum | What the log screen asks for: `weight` 528, `time` 311, `bodyweight` 136, `distance` 5, `assisted` 1 (weight taken off, as on an assisted machine). Band exercises are `weight` for now; step 2 decides how band resistance is logged. |
+| `equipment` | string[] | **The exercise needs everything listed (AND).** `[]` means no equipment, which is 363 rows. The tokens are below. |
+| `primary_muscles` | string[] (0 or 1) | The main muscle. Stored as one nullable column. Empty for 169 rows: 118 activities, 35 cardio, 16 mobility. |
+| `secondary_muscles` | string[] | Up to eight. Never repeats the primary muscle. |
+| `aliases` | string[] | Other names that find this exercise, 96 in all. Unique across the library, ignoring case, and never another exercise's name. |
+| `programmable` | boolean | Whether Claude may choose this exercise when it writes a program. 178 are: 147 strength, 20 core, 11 cardio. Only strength, core and cardio exercises can be. |
+| `cues` | string[] | Short coaching points for the gym screen. Empty for now; they will be written in one batch for the programmable exercises. |
+| `source` | object or null | The dataset row this exercise came from. Null for 48 exercises written for this app. |
+
+**Equipment tokens:** `barbell` 150, `dumbbell` 128, `cable_tower` 81, `kettlebell` 37,
+`resistance_band` 28, `selectorized` 26, `smith_machine` 20, `medicine_ball` 18, `pull_up_bar` 16,
+`foam_roller` 15, `bench` 14, `exercise_ball` 12, `plate_loaded` 12, `box` 10, `plate` 10, `rack` 9,
+`incline_bench` 6, `upright_bike` 5, `rower` 5, `dip_station` 5, `elliptical` 5, `treadmill` 5, `trx` 5,
+`leg_press` 3, `back_ext_bench` 2, `hurdle` 2, `hack_squat` 2, `jump_rope` 2, `ab_wheel` 1,
+`assisted_machine` 1, `balance_board` 1, `battle_ropes` 1, `dowel` 1, `cone` 1, `furniture_sliders` 1,
+`recumbent_bike` 1, `gymnastic_rings` 1, `climbing_rope` 1, `head_harness` 1, `stair_machine` 1,
+`pool` 1, `trap_bar` 1. `selectorized` is a pin-loaded machine; `plate_loaded` is a machine you
+load with plates.
 
 **Muscle vocabulary** (both muscle fields): `quadriceps`, `hamstrings`, `glutes`, `calves`,
 `adductors`, `abductors`, `chest`, `lats`, `middle_back`, `lower_back`, `traps`, `shoulders`,
 `biceps`, `triceps`, `forearms`, `abdominals`, `neck`.
 
-**`source`** has these fields:
-- `dataset`: `free-exercise-db` (793 rows) or `2024-adult-compendium` (152 rows).
-- `id`: the source row id.
-- `match`: how the row was matched. `by_name` 933, `by_alias` 11, `by_key` 1 (normalised name). This is the same match the muscle backfill used.
+Every vocabulary is an enum in `src/Exercises/`. The database stores the values as text, so a new
+token is a code change, not a migration.
+
+**`source`** has these fields. Only `dataset`, `id` and `instructions` are stored in the database;
+the rest is kept here as provenance.
+- `dataset`: `free-exercise-db` (781 rows) or `2024-adult-compendium` (152 rows).
+- `id`: the source row's id.
+- `match`: how the old app matched the row: `by_name` 924, `by_alias` 8, `by_key` 1 (normalised name).
 - `instructions`: steps from the source. Empty for compendium rows.
-- `images`: image URLs from the source. Empty for compendium rows.
-- `met`: compendium MET value, or null. The old app never used it.
+- `images`: image URLs from the source. Not shown anywhere (see Licensing).
+- `met`: compendium MET value, or null. Not used.
 
-**How the old app filtered by equipment** (from `PlanSchema::availableAt`):
-- `[]` is available everywhere.
-- `full_gym` allows everything.
-- `bodyweight` and `outdoors` allow only `[]`.
-- `home_gym` requires the user's kit to cover every token. Home kit expands as follows:
-  - `dumbbell` covers `dumbbell`, `incline_bench`, `box`
-  - `barbell` covers `barbell`, `rack`, `trap_bar`, `plate`
-  - `bench`, `resistance_band`, `pull_up_bar` and `kettlebell` each cover only themselves
+## Cleanup for the rebuild (December 2026)
 
-**Columns left out:**
-- `id`, `created_at`: bookkeeping.
-- `parent_id`, `created_by`: NULL on every row, and no code reads them.
-- `is_system`: 1 on every row. Only the test scripts read it.
-- `demo_url`: no code in `src/` or `app/src/` reads it. Where it is set (761 rows), it always equals `source.images[0]`.
+The first version of this file was the old app's final library, unchanged (1002 rows). Before
+the rebuild used it, these changes were made:
+
+- **34 duplicates merged.** Two rows for one exercise, such as `pullups` and `pull-up`, or
+  `barbell-deadlift` and `conventional-deadlift`. The surviving row keeps its own slug, name,
+  pattern, equipment, primary muscle and load type. It takes the other row's source, level and
+  secondary muscles where it had none, and the other row's name becomes an alias.
+- **Wrong aliases fixed.** "Chin-Up" was an alias of `pull-up`, "Hanging Leg Raise" of
+  `hanging-knee-raise`, and "Triceps Pushdown" of `rope-pushdown`, although each is its own
+  exercise in the library. Each alias moved to the right exercise or was dropped, along with
+  the source data it had brought in.
+- **Three Olympic lifts removed** (`clean`, `dumbbell-clean`, `kettlebell-dead-clean`). They need
+  coaching the app cannot give.
+- **`plyo_box` renamed `box`**, so a box is one piece of equipment.
+- **Equipment completed** where a row left out what the exercise plainly needs, such as a bench
+  for dumbbell flyes or a rack for good mornings.
+- **Levels, load types, patterns and muscles corrected** where they were missing or wrong for the
+  programmable exercises. Where a merge brought in a level too high for the exercise, it was
+  lowered (front squat, farmer carry, reverse lunge, step-up).
+- **16 exercises added** so every kind of setup has enough choices, such as the pike push-up,
+  bodyweight split squat, band row and wall sit. They have no source and no instructions yet.
+- **`programmable` and `cues` added; `mechanic` removed.** `mechanic` came from the source data,
+  no code read it, and it contradicted `pattern` in about 75 rows.
+- **Small fixes:** six rows listed the primary muscle again as a secondary one, and one row had
+  an empty instruction step.
+
+The owner reviews the programmable list before programs are generated from it.
+
+## Provenance of the original file
+
+Rebuilt offline from git `origin/main` (branch `classic`, commit 3e1da61) into a scratch MySQL
+database, replaying the old app's pipeline in the order the git history shows:
+
+1. `bin/migrate.php`: migrations 001–022. `005_seed.sql` holds the 90 hand-written exercises and
+   53 aliases.
+2. `bin/import-exercises.php --commit`: imports `exercises_categorized.json` (1038 rows). 918
+   created, 6 merged onto existing rows as aliases, 114 skipped (strongman, Olympic lifts, sprint
+   drills, compendium aggregates, duplicate slugs, slugs already present).
+3. `bin/backfill-muscles.php --commit`: muscles and level, from the matched source row.
+4. `bin/fix-duplicates.php --commit`: folds 6 plural duplicates into the original slug and fixes
+   two muscles.
+5. `bin/backfill-muscles.php --commit` again, to fill `level` (commit bad0d5f).
+6. `fix-duplicates.php --commit` again, because step 5 overwrote one of step 4's corrections
+   (`cable-hip-adduction` back to `quadriceps`). This is the only place the original file
+   differed from a literal replay.
 
 ## Licensing
 
