@@ -185,6 +185,11 @@ Same steps as dev, with these differences:
   log lists every row to fix in `database/seed/exercises.json`.
 - **The health check fails**: the deploy rolled itself back. Look at the health output in the log
   and at the PHP error log (*Site Tools → Statistics → Error Log*).
+- **The health check log shows `sgcaptcha`**: SiteGround's bot protection answered with a captcha
+  page instead of the site. The check then asks again from the server itself, over SSH. If that
+  is challenged too, the release was never checked and was rolled back, though it may be fine.
+  Re-run the job (*Actions → the run → Re-run failed jobs*). If it keeps happening, ask SiteGround
+  support to stop challenging requests to `/api/health`.
 - **Roll back by hand** (one step back, from a checkout of this repo):
 
   ```bash

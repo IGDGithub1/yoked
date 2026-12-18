@@ -117,15 +117,28 @@ jobs:
 
       - name: Health check
         run: |
+          url="$SITE_URL/api/health?deploy=$GITHUB_SHA"
+          # SiteGround's bot protection sometimes answers a runner's address with a captcha page
+          # (/.well-known/sgcaptcha/) instead of passing the request on. Then ask from the server
+          # itself, over SSH, which still goes through the web server like any visitor.
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            body=$(curl -fsS -H 'Cache-Control: no-cache' "$SITE_URL/api/health?deploy=$GITHUB_SHA" || true)
+            body=$(curl -fsS -H 'Cache-Control: no-cache' "$url" || true)
+            if [[ $body == *sgcaptcha* ]]; then
+              echo "attempt $attempt: SiteGround's bot protection answered the runner; asking from the server"
+              # shellcheck disable=SC2029 # expanded here, on the runner, on purpose
+              body=$(ssh site "curl -fsS -H 'Cache-Control: no-cache' $(printf '%q' "$url")" || true)
+            fi
             echo "attempt $attempt: $body"
-            if printf '%s' "$body" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .build.sha == $sha' > /dev/null; then
+            if printf '%s' "$body" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .build.sha == $sha' > /dev/null 2>&1; then
               exit 0
             fi
             sleep 3
           done
-          echo "::error::$SITE_URL/api/health did not report this commit as healthy."
+          if [[ $body == *sgcaptcha* ]]; then
+            echo "::error::SiteGround's bot protection answered instead of $SITE_URL, so the release could not be checked and was rolled back. See docs/DEPLOY.md."
+          else
+            echo "::error::$SITE_URL/api/health did not report this commit as healthy."
+          fi
           exit 1
 
       - name: Roll back
