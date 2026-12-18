@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Yoked\Programs;
+
+/**
+ * An exercise a program may use, with what the prompt and the checks need to know about it.
+ */
+final readonly class Candidate
+{
+    /**
+     * @param list<string> $equipment
+     * @param list<string> $secondary
+     */
+    public function __construct(
+        public int $id,
+        public string $slug,
+        public string $name,
+        public string $category,
+        public string $pattern,
+        public ?string $level,
+        public string $loadType,
+        public array $equipment,
+        public ?string $primary,
+        public array $secondary,
+    ) {
+    }
+
+    public function isCardio(): bool
+    {
+        return $this->category === 'cardio';
+    }
+
+    /** What a set's target counts: reps, seconds held or worked, or metres carried. */
+    public function unit(): Unit
+    {
+        return Unit::forLoadType($this->loadType);
+    }
+
+    /** The group this exercise trains directly, if it is one that is counted. */
+    public function primaryGroup(): ?MuscleGroup
+    {
+        return $this->primary === null ? null : MuscleGroup::of($this->primary);
+    }
+
+    /**
+     * The groups this exercise trains as a secondary muscle, leaving out its primary group.
+     *
+     * @return list<MuscleGroup>
+     */
+    public function secondaryGroups(): array
+    {
+        $primary = $this->primaryGroup();
+        $groups = [];
+        foreach ($this->secondary as $muscle) {
+            $group = MuscleGroup::of($muscle);
+            if ($group !== null && $group !== $primary && !in_array($group, $groups, true)) {
+                $groups[] = $group;
+            }
+        }
+        return $groups;
+    }
+}

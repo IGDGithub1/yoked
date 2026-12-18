@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Yoked\Exercises;
 
+use PDOException;
 use Yoked\Db\Db;
 
 /**
@@ -37,11 +38,25 @@ final class Seeder
             // Removals first, so a name freed by a removed exercise can be taken by another.
             $wanted = array_flip(array_map(static fn(ExerciseRecord $r): string => $r->slug, $records));
             $removed = 0;
+            $inUse = [];
             foreach ($existing as $slug => $id) {
                 if (!isset($wanted[$slug])) {
-                    $this->db->run('DELETE FROM exercises WHERE id = ?', [$id]);
+                    try {
+                        $this->db->run('DELETE FROM exercises WHERE id = ?', [$id]);
+                    } catch (PDOException $e) {
+                        // 1451: a program still uses it.
+                        if ((int) ($e->errorInfo[1] ?? 0) !== 1451) {
+                            throw $e;
+                        }
+                        $inUse[] = "{$slug} is used by a saved program, so it cannot be removed. Keep it in the file "
+                            . '(programmable false takes it out of new programs).';
+                        continue;
+                    }
                     $removed++;
                 }
+            }
+            if ($inUse !== []) {
+                throw new InvalidSeed($inUse);
             }
 
             $added = 0;

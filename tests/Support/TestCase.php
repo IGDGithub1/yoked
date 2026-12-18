@@ -16,6 +16,7 @@ abstract class TestCase extends BaseTestCase
     protected App $app;
     protected Db $db;
     protected FrozenClock $clock;
+    protected FakeClaude $claude;
 
     private ?string $storage = null;
 
@@ -26,6 +27,7 @@ abstract class TestCase extends BaseTestCase
         $this->db = Db::fromConfig($config);
         TestDatabase::truncate($this->db);
         $this->clock = new FrozenClock('2027-01-04 12:00:00');
+        $this->claude = new FakeClaude();
         $this->app = $this->makeApp();
     }
 
@@ -46,7 +48,7 @@ abstract class TestCase extends BaseTestCase
     {
         $this->storage ??= sys_get_temp_dir() . '/yoked-test-' . bin2hex(random_bytes(4));
         $config = TestDatabase::config(['storage' => $this->storage, ...$overrides]);
-        return $this->app = new App($config, $this->db, TestDatabase::root(), $this->clock);
+        return $this->app = new App($config, $this->db, TestDatabase::root(), $this->clock, $this->claude);
     }
 
     private static function removeTree(string $dir): void

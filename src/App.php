@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Yoked;
 
 use Throwable;
+use Yoked\Ai\AnthropicClaude;
+use Yoked\Ai\CallLog;
+use Yoked\Ai\Claude;
 use Yoked\Auth\Auth;
 use Yoked\Auth\Users;
 use Yoked\Db\Db;
@@ -15,9 +18,14 @@ use Yoked\Http\Request;
 use Yoked\Http\Response;
 use Yoked\Http\Router;
 use Yoked\Http\Session;
+use Yoked\Programs\Candidates;
+use Yoked\Programs\Generator;
+use Yoked\Programs\Programs;
 use Yoked\Quiz\Quiz;
 use Yoked\Routes\AccountRoutes;
+use Yoked\Routes\ExerciseRoutes;
 use Yoked\Routes\HealthRoutes;
+use Yoked\Routes\ProgramRoutes;
 use Yoked\Routes\QuizRoutes;
 use Yoked\Routes\SessionRoutes;
 use Yoked\Security\Csrf;
@@ -36,24 +44,52 @@ final class App
     public readonly Auth $auth;
     public readonly RateLimit $rateLimit;
     public readonly Quiz $quiz;
+    public readonly Candidates $candidates;
+    public readonly Programs $programs;
     private readonly Router $router;
 
+    /**
+     * @param Claude|null $claude the Claude client; built from config.php when first needed.
+     *                            Tests pass a fake.
+     */
     public function __construct(
         public readonly Config $config,
         public readonly Db $db,
         public readonly string $root,
         public readonly Clock $clock = new Clock(),
+        private ?Claude $claude = null,
     ) {
-        $this->users     = new Users($db);
-        $this->auth      = new Auth($db, $this->users, $clock, $config->bool('session.secure', true));
-        $this->rateLimit = new RateLimit($db, $clock);
-        $this->quiz      = new Quiz($db, $this->users);
+        $this->users      = new Users($db);
+        $this->auth       = new Auth($db, $this->users, $clock, $config->bool('session.secure', true));
+        $this->rateLimit  = new RateLimit($db, $clock);
+        $this->quiz       = new Quiz($db, $this->users);
+        $this->candidates = new Candidates($db);
+        $this->programs   = new Programs($db, $clock);
 
         $this->router = new Router();
         HealthRoutes::register($this->router, $this);
         SessionRoutes::register($this->router, $this);
         AccountRoutes::register($this->router, $this);
         QuizRoutes::register($this->router, $this);
+        ProgramRoutes::register($this->router, $this);
+        ExerciseRoutes::register($this->router, $this);
+    }
+
+    /**
+     * Claude, as config.php sets it up: `anthropic.api_key`, and `anthropic.model` if it should
+     * be anything but the default.
+     */
+    public function claude(): Claude
+    {
+        return $this->claude ??= new AnthropicClaude(
+            $this->config->string('anthropic.api_key'),
+            $this->config->string('anthropic.model', AnthropicClaude::DEFAULT_MODEL),
+        );
+    }
+
+    public function generator(): Generator
+    {
+        return new Generator($this->programs, $this->candidates, new CallLog($this->db), $this->claude());
     }
 
     public static function boot(string $root): self
