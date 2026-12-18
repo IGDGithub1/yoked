@@ -77,21 +77,30 @@ migrations.
    features → Add a feature → OpenSSH Client*, then open a new PowerShell window. Git Bash, which
    comes with Git for Windows, also has it.
 5. **SSH details.** *Devs → SSH Keys Manager → (the key) → SSH Credentials* shows the host,
-   username and port (usually 18765). Record the server's host key:
-
-   ```bash
-   ssh-keyscan -p 18765 <ssh host>
-   ```
-
-   Keep the output lines for `SG_KNOWN_HOSTS`.
-6. **PHP on the command line.** Connect once and check the version:
+   username and port (usually 18765).
+6. **First connection.** From the folder that holds `yoked-deploy`, connect once and check PHP's
+   version:
 
    ```bash
    ssh -i yoked-deploy -p 18765 <user>@<ssh host> php -v
    ```
 
-   If it is not 8.4, find the 8.4 binary (`ls /usr/local/php*/bin/php`) and set `PHP_BIN` below.
-7. **config.php.** Start from `config.example.php` in this repo. Fill in the database name, user
+   The first time, ssh shows the server's fingerprint and asks whether to continue: type `yes`.
+   It saves the server's public host key in `known_hosts`. If PHP is not 8.4, find the 8.4
+   binary (`ls /usr/local/php*/bin/php`) and set `PHP_BIN` below.
+7. **Host key.** Copy the saved line for `SG_KNOWN_HOSTS`. It starts `[<ssh host>]:18765`:
+
+   ```bash
+   # Windows PowerShell
+   Select-String -Path $HOME\.ssh\known_hosts -Pattern ':18765' | ForEach-Object Line
+   # Mac, Linux
+   ssh-keygen -F '[<ssh host>]:18765'
+   ```
+
+   Do not use `ssh-keyscan` from Windows PowerShell: the copy of OpenSSH that comes with Windows
+   fails against SiteGround with `choose_kex: unsupported KEX method sntrup761x25519…` and prints
+   no keys. (`ssh-keyscan -p 18765 <ssh host>` works on Mac, Linux and in Git Bash.)
+8. **config.php.** Start from `config.example.php` in this repo. Fill in the database name, user
    and password. Keep `'env' => 'dev'`. The Anthropic API key can stay empty until the app
    needs it. Then put the file in the site folder: the one that *contains* `public_html`, never
    inside it. Either:
@@ -104,7 +113,7 @@ migrations.
      nano config.php
      chmod 600 config.php
      ```
-8. **Caching.** If SiteGround's Dynamic Cache is on for the subdomain (*Speed → Caching*), exclude
+9. **Caching.** If SiteGround's Dynamic Cache is on for the subdomain (*Speed → Caching*), exclude
    `/api` from it. The app already marks every API response as not cacheable.
 
 ### On GitHub (repository Settings → Environments)
@@ -114,7 +123,7 @@ Create an environment named **`dev`** and add:
 | Kind | Name | Value |
 |---|---|---|
 | Secret | `SG_SSH_KEY` | The whole contents of the private key file `yoked-deploy` |
-| Secret | `SG_KNOWN_HOSTS` | The `ssh-keyscan` output |
+| Secret | `SG_KNOWN_HOSTS` | The host key line from step 7 |
 | Secret | `SG_HOST` | SSH host |
 | Secret | `SG_PORT` | SSH port, usually `18765` |
 | Secret | `SG_USER` | SSH username |

@@ -2,7 +2,7 @@
 #
 # Needs, on the GitHub environment it deploys to (Settings > Environments):
 #   secrets  SG_SSH_KEY      private key whose public half is in SiteGround's SSH Keys Manager
-#            SG_KNOWN_HOSTS  the server's host key line(s), from ssh-keyscan
+#            SG_KNOWN_HOSTS  the server's host key line(s), as in known_hosts
 #            SG_HOST, SG_PORT, SG_USER
 #   vars     SITE_DIR        the site folder on the server, the one above public_html
 #            SITE_URL        https://... of the site, used for the health check
