@@ -12,7 +12,8 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
 - Done: accounts (sign-in, remember-me, CSRF, rate limiting), migrations, health check, CI,
   deploys to dev and production, an app shell (sign-in, a home placeholder) in the chosen look.
 - In progress: step 1, "Your program" (`docs/specs/01-your-program.md`). Its questions are
-  answered; the decisions are at the end of the spec.
+  answered; the decisions are at the end of the spec. Done so far: the exercise library and the
+  quiz (screens and `/api/quiz`). Next: the Claude client and program generation.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
@@ -50,6 +51,7 @@ src/Http/                Request, Response, Router, sessions, cookies, HttpError
 src/Auth/ src/Security/  accounts, remember-me tokens, CSRF, rate limits
 src/Db/                  Db (thin PDO wrapper), Migrator
 src/Exercises/           exercise vocabularies (enums), seed file checks, the Seeder
+src/Quiz/                the training quiz: questions, answer vocabularies (enums), checks
 public_html/             .htaccess and api/index.php, the only PHP the web server can reach
 bin/                     CLI scripts (they 404 over the web) and deploy scripts
 tests/                   PHPUnit; tests/Support has TestCase, TestClient, FrozenClock

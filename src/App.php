@@ -15,7 +15,10 @@ use Yoked\Http\Request;
 use Yoked\Http\Response;
 use Yoked\Http\Router;
 use Yoked\Http\Session;
+use Yoked\Quiz\Quiz;
+use Yoked\Routes\AccountRoutes;
 use Yoked\Routes\HealthRoutes;
+use Yoked\Routes\QuizRoutes;
 use Yoked\Routes\SessionRoutes;
 use Yoked\Security\Csrf;
 use Yoked\Security\RateLimit;
@@ -32,6 +35,7 @@ final class App
     public readonly Users $users;
     public readonly Auth $auth;
     public readonly RateLimit $rateLimit;
+    public readonly Quiz $quiz;
     private readonly Router $router;
 
     public function __construct(
@@ -43,10 +47,13 @@ final class App
         $this->users     = new Users($db);
         $this->auth      = new Auth($db, $this->users, $clock, $config->bool('session.secure', true));
         $this->rateLimit = new RateLimit($db, $clock);
+        $this->quiz      = new Quiz($db, $this->users);
 
         $this->router = new Router();
         HealthRoutes::register($this->router, $this);
         SessionRoutes::register($this->router, $this);
+        AccountRoutes::register($this->router, $this);
+        QuizRoutes::register($this->router, $this);
     }
 
     public static function boot(string $root): self

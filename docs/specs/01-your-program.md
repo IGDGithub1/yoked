@@ -67,6 +67,33 @@ validates the answers, so the app and the prompt can never disagree about them.
 | 13 | Weights in pounds or kilograms? | lb or kg | Display only; saved to the account |
 | 14 | Anything else your coach should know? | Free text, optional | Passed to Claude as written |
 
+**Built.** `src/Quiz/Questions.php` defines the questions and their answer vocabularies (enums
+in `src/Quiz/`); the app draws its screens from `GET /api/quiz`.
+
+- **Saving.** Each screen saves its answer when you move on, back or forward. `PUT /api/quiz`
+  takes any subset (`null` clears one) and saves all of it or none: a refused answer comes back
+  as a plain message for that question. Lists are tidied (no repeats, in the order shown) and
+  free text is trimmed. Reopening the quiz picks up after the last answer.
+- **Read again, not trusted.** Saved answers are checked again whenever they are read. If a
+  question or the library changes, an answer that no longer fits is dropped and asked again, and
+  an exercise that left the list drops out of its list.
+- **Units** are saved on the account (`users.units`), not with the answers.
+- **Time zone.** On sign-in the app sends the browser's time zone (`PUT /api/account`) when it
+  differs from the account's.
+- **Where you train** fills in the equipment list: a commercial gym ticks everything; a home gym
+  ticks barbell, plates, dumbbells, kettlebells, rack, flat and adjustable benches, pull-up bar,
+  box and bands; minimal equipment ticks bands and a pull-up bar. The checklist offers the 31
+  kinds of equipment the programmable exercises use, and a test keeps the two in step.
+- **The exercise pickers** (questions 9 and 10) offer programmable exercises only, and only
+  those the person can do with their equipment. An exercise cannot be on both lists. Up to 30
+  exclusions and 10 favourites.
+- **Required:** goal, experience, days, session length, where you train, equipment, cardio and
+  units. The rest can be skipped. Free text is capped at 500 characters for the limitations note
+  and 1,000 for question 14.
+- **To settle when generation is built:** "separate sessions" for cardio. The validation rule
+  below asks for exactly one session per training day, so cardio sessions would sit on the days
+  off, placed by code.
+
 ## What a program is
 
 A program is a **template plus a schedule**, not four copies of every week.
@@ -202,6 +229,7 @@ starts editing individual weeks.
 |---|---|
 | `GET /api/quiz` | The questions, plus the user's saved answers |
 | `PUT /api/quiz` | Save answers (partial answers allowed, all validated) |
+| `PUT /api/account` | Save the browser's time zone |
 | `POST /api/programs` | Start making a draft from the current answers |
 | `GET /api/programs/current` | The active program, or the newest draft, with sessions, slots, and the four weeks |
 | `GET /api/programs/{id}` | One program (used while polling a generation) |

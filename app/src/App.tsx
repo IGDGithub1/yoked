@@ -1,6 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, getSession, signIn, signOut, type User } from './api';
+import {
+  ApiError,
+  getQuiz,
+  getSession,
+  signIn,
+  signOut,
+  updateAccount,
+  type Answer,
+  type Quiz,
+  type User,
+} from './api';
 import iconUrl from './icons/icon.svg';
+import { QuizFlow, startingQuestion } from './Quiz';
 
 type State =
   | { kind: 'loading' }
@@ -39,7 +50,7 @@ export function App() {
     case 'signed-out':
       return <SignIn onSignedIn={(user) => setState({ kind: 'signed-in', user })} />;
     case 'signed-in':
-      return <Home user={state.user} onSignedOut={() => setState({ kind: 'signed-out' })} />;
+      return <SignedIn user={state.user} onSignedOut={() => setState({ kind: 'signed-out' })} />;
   }
 }
 
@@ -113,7 +124,78 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   );
 }
 
-function Home({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
+/**
+ * Everything after sign-in. The quiz comes first; once it is complete, home.
+ */
+function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: () => void }) {
+  const [user, setUser] = useState(signedIn);
+  const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // The browser's time zone is saved without asking, so "today" follows where the person is.
+  useEffect(() => {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (timezone && timezone !== signedIn.timezone) {
+      updateAccount({ timezone })
+        .then((r) => setUser(r.user))
+        .catch(() => {
+          // Not worth interrupting anyone for: it is tried again next time.
+        });
+    }
+  }, [signedIn.timezone]);
+
+  const load = () => {
+    setError(null);
+    getQuiz()
+      .then(setQuiz)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Something went wrong.'));
+  };
+  useEffect(load, []);
+
+  if (error) {
+    return (
+      <main className="page page--centered">
+        <p className="alert" role="alert">
+          {error}
+        </p>
+        <button type="button" className="button button--soft" onClick={load}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+  if (!quiz) {
+    return <main className="page" aria-busy="true" />;
+  }
+  if (!quiz.complete || editing) {
+    const done = (state: Pick<Quiz, 'answers' | 'missing' | 'complete'>) => {
+      setQuiz({ ...quiz, ...state });
+      setEditing(false);
+    };
+    return (
+      <QuizFlow
+        quiz={quiz}
+        start={quiz.complete ? 0 : startingQuestion(quiz)}
+        onFinished={done}
+        onClose={quiz.complete ? done : undefined}
+      />
+    );
+  }
+  return <Home user={user} quiz={quiz} onChangeAnswers={() => setEditing(true)} onSignedOut={onSignedOut} />;
+}
+
+function Home({
+  user,
+  quiz,
+  onChangeAnswers,
+  onSignedOut,
+}: {
+  user: User;
+  quiz: Quiz;
+  onChangeAnswers: () => void;
+  onSignedOut: () => void;
+}) {
   const [busy, setBusy] = useState(false);
 
   const leave = async () => {
@@ -124,6 +206,14 @@ function Home({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
       onSignedOut();
     }
   };
+
+  const label = (id: string, value: Answer | undefined) =>
+    quiz.questions.find((q) => q.id === id)?.options.find((o) => o.value === value)?.label;
+  const summary = [
+    label('goal', quiz.answers.goal),
+    `${String(quiz.answers.days_per_week)} days a week`,
+    label('session_minutes', quiz.answers.session_minutes),
+  ].filter((part) => part !== undefined);
 
   return (
     <main className="page">
@@ -136,9 +226,16 @@ function Home({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
           Sign out
         </button>
       </header>
-      <section className="card">
-        <p>Your program will live here.</p>
-        <p className="muted">A short quiz comes first, then a four-week plan written for you.</p>
+      <section className="card stack">
+        <p>
+          <span className="badge">Answers in</span>
+        </p>
+        <h2>Your coach has what it needs</h2>
+        <p className="muted">{summary.join(' · ')}</p>
+        <p>Making your program from these answers is the next part being built. Until then, you can change any answer.</p>
+        <button type="button" className="button button--soft" onClick={onChangeAnswers}>
+          Change answers
+        </button>
       </section>
     </main>
   );

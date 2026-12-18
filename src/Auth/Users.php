@@ -53,6 +53,39 @@ final class Users
         );
     }
 
+    /** @param 'imperial'|'metric' $units */
+    public function setUnits(int $userId, string $units): void
+    {
+        $this->db->run('UPDATE users SET units = ? WHERE id = ?', [$units, $userId]);
+    }
+
+    /** An IANA time zone name, such as Europe/London. Check it with isTimezone() first. */
+    public function setTimezone(int $userId, string $timezone): void
+    {
+        if (!self::isTimezone($timezone)) {
+            throw new InvalidArgumentException("Not a time zone: {$timezone}");
+        }
+        $this->db->run('UPDATE users SET timezone = ? WHERE id = ?', [$timezone, $userId]);
+    }
+
+    /**
+     * An IANA zone name this server's PHP can use. Browsers report these names, some of them old
+     * aliases (Asia/Calcutta) that only some builds of PHP know. Offsets ("+05:30") and
+     * abbreviations ("EST") are refused: they have no daylight saving rules.
+     */
+    public static function isTimezone(string $name): bool
+    {
+        if ($name !== 'UTC' && preg_match('#^[A-Za-z_]+(/[A-Za-z0-9_+\-]+)+$#', $name) !== 1) {
+            return false;
+        }
+        try {
+            new \DateTimeZone($name);
+            return true;
+        } catch (\Exception) {
+            return false;
+        }
+    }
+
     /** @return array<string, mixed>|null */
     public function find(int $id): ?array
     {

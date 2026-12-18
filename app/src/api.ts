@@ -98,3 +98,76 @@ export function signIn(email: string, password: string, remember: boolean): Prom
 export function signOut(): Promise<SessionState> {
   return send<SessionState>('DELETE', 'session');
 }
+
+export function updateAccount(changes: { timezone: string }): Promise<{ user: User }> {
+  return send<{ user: User }>('PUT', 'account', changes);
+}
+
+// The training quiz. The questions come from the server, which also checks every answer.
+
+export type QuestionType =
+  | 'single'
+  | 'number'
+  | 'multi'
+  | 'weekdays'
+  | 'equipment'
+  | 'limitations'
+  | 'exercises'
+  | 'text';
+
+export type Option = { value: string | number; label: string };
+
+export type Question = {
+  id: string;
+  type: QuestionType;
+  title: string;
+  help: string;
+  required: boolean;
+  options: Option[];
+  max?: number;
+  max_length?: number;
+  /** Equipment only: the checklist's groups, and the starting list for each place to train. */
+  groups?: { label: string; values: string[] }[];
+  defaults?: Record<string, string[]>;
+};
+
+export type Limitations = { areas: string[]; note: string };
+export type Answer = string | number | (string | number)[] | Limitations;
+export type Answers = Partial<Record<string, Answer>>;
+
+export type QuizExercise = { slug: string; name: string; aliases: string[]; equipment: string[] };
+
+export type QuizState = {
+  answers: Answers;
+  /** Required questions still unanswered, in order. */
+  missing: string[];
+  complete: boolean;
+};
+
+export type Quiz = QuizState & {
+  version: number;
+  questions: Question[];
+  exercises: QuizExercise[];
+};
+
+export function getQuiz(): Promise<Quiz> {
+  return send<Quiz>('GET', 'quiz');
+}
+
+/** Save some answers. null clears one. A rejected save throws an ApiError with `fields`. */
+export function saveQuiz(answers: Record<string, Answer | null>): Promise<QuizState> {
+  return send<QuizState>('PUT', 'quiz', { answers });
+}
+
+/** The message for one question from a rejected save, if there is one. */
+export function fieldError(error: unknown, id: string): string | null {
+  if (!(error instanceof ApiError)) {
+    return null;
+  }
+  const fields = error.body.fields;
+  if (typeof fields !== 'object' || fields === null) {
+    return null;
+  }
+  const message = (fields as Record<string, unknown>)[id];
+  return typeof message === 'string' ? message : null;
+}
