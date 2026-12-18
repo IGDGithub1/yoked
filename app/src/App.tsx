@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, getSession, signIn, signOut, type User } from './api';
+import iconUrl from './icons/icon.svg';
 
 type State =
   | { kind: 'loading' }
@@ -68,7 +69,10 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   return (
     <main className="page page--centered">
       <div>
-        <h1 className="wordmark">Yoked</h1>
+        <div className="lockup">
+          <img src={iconUrl} alt="" width={48} height={48} />
+          <h1 className="wordmark">Yoked</h1>
+        </div>
         <p className="muted">Sign in to your training.</p>
       </div>
       <form onSubmit={submit} noValidate>

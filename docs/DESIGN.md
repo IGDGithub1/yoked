@@ -1,8 +1,8 @@
 # Design
 
 The look is chosen: **A's layout with violet, and yellow for wins**. The reference screens (gym
-mode, this week, colours and type) and the app icon ideas are on the design canvas, on the
-"Chosen look" page. The tokens live in `app/src/styles.css`. Use them; do not add colours inline.
+mode, this week, colours and type) and the app icon are on the design canvas, on the "Chosen
+look" page. The tokens live in `app/src/styles.css`. Use them; do not add colours inline.
 
 ## Layout (from direction A)
 
@@ -50,8 +50,26 @@ be in the app icon.
 - Sizes: screen title 30–32 px, exercise name 30 px, card title 17 px, body 15 px, secondary
   13 px, small capitals labels 12 px with 0.06 em tracking.
 
+## App icon: Yolk
+
+A fried egg on a violet tile: Yoked, yolked. The white is slightly irregular and the yolk sits a
+little up and to the left, so it reads as an egg rather than a target.
+
+- **One drawing, several crops.** `app/scripts/icons.mjs` holds the drawing and writes every file
+  in `app/src/icons/`. To change the icon, edit the script and run `npm run icons` in `app/`,
+  then commit the outputs. Do not edit the PNGs by hand.
+- **Tile** (rounded, transparent corners): `icon.svg` for the sign-in logo, `icon-192.png` and
+  `icon-512.png` for installed apps on a computer.
+- **Favicon**: `favicon.svg` and `favicon-32.png`, without the highlight and with a slightly
+  larger egg, because they are shown at 16 to 32 px.
+- **Full bleed** (violet to the edges): `apple-touch-icon.png` for iOS, which rounds the corners
+  itself, and `icon-maskable-512.png` for Android, which crops to a circle or squircle. The egg
+  stays inside the central 80% circle that Android always keeps.
+- The build gives every icon a content-hashed name (the host caches images for a year) and
+  writes `manifest.webmanifest`, which lists them; see `webManifest()` in `app/vite.config.ts`.
+- **Logo lockup**: the tile at 48 px, then "Yoked" in Inter Tight 800, 12 px apart.
+- Keep the icon violet, white and yellow. Do not put it on a background that is violet too.
+
 ## Not decided yet
 
-- **The app icon.** Three ideas are on the canvas (Lift, Yolk, Plate). Until one is chosen the
-  app shows a plain "Yoked" wordmark and no favicon.
 - **Dark mode.** The app is light only for now (`color-scheme: light`).

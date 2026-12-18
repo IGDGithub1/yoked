@@ -122,7 +122,17 @@ a:hover {
   color: var(--muted);
 }
 
-/* Wordmark: placeholder until the icon is chosen. */
+/* Logo: the Yolk icon beside the wordmark. */
+
+.lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lockup img {
+  display: block;
+}
 
 .wordmark {
   font-family: var(--font-display);
@@ -132,7 +142,7 @@ a:hover {
   line-height: 1;
 }
 
-.wordmark + p {
+.lockup + p {
   margin-top: 0.5rem;
 }
 
