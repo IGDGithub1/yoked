@@ -136,7 +136,9 @@ variables are visible to collaborators. Keep credentials in secrets only.
 
 ### First deploy and accounts
 
-1. *Actions → Deploy to dev → Run workflow*, picking the branch to deploy (or merge to `main`).
+1. Push to `main`. That runs *Deploy to dev*. GitHub only offers *Run workflow* for a workflow
+   that is already on `main`, so the very first deploy has to come from a push there. After
+   that, *Actions → Deploy to dev → Run workflow* can deploy any branch to dev.
 2. Create the accounts over SSH. There is no sign-up screen. The command asks for the password
    twice and never shows it:
 
