@@ -1,27 +1,22 @@
 {
   "name": "yoked-app",
   "private": true,
-  "version": "0.1.0",
   "type": "module",
-  "description": "Yoked SPA. Builds into ../public_html/assets, which is committed and deployed as static files — there is no Node on the server.",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "drive:logging": "node tests/drive-logging.mjs",
-    "drive:seed": "powershell -NoProfile -ExecutionPolicy Bypass -File ../bin/reseed-ui.ps1",
-    "drive": "npm run drive:seed && npm run drive:logging"
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource-variable/inter": "^5.3.0",
-    "lucide-react": "^1.27.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.4",
-    "playwright": "^1.62.0",
-    "vite": "^6.0.7"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }

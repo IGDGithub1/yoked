@@ -1,321 +1,183 @@
-# Deploy Runbook — SiteGround
+# Deploying
 
-Target: `yoked.lil-boxes.com` on SiteGround shared hosting. PHP 8.4.23, MySQL,
-SSH on port 18765.
+Two sites on SiteGround, deployed by GitHub Actions over SSH:
 
-## Layout
+| | Dev | Production |
+|---|---|---|
+| Deploys | Every push to `main`, automatically. Any branch by hand | By hand only, from `main` |
+| Workflow | *Deploy to dev* | *Deploy to production* |
+| GitHub environment | `dev` | `production` |
+| Example site folder | `/home/customer/www/dev.yoked.lil-boxes.com` | `/home/customer/www/yoked.lil-boxes.com` |
 
-`src/`, `database/`, `bin/`, and `storage/` sit **beside** `public_html`, not
-inside it. Anything under the web root is fetchable over HTTP — and `src/`
-holds `config.php` (database password, Anthropic key) while `storage/` holds
-progress photos.
+Every deploy runs the full test suite first. Nothing deploys from a pull request, so a pull
+request from a fork can never reach a server.
 
-```
-/home/SG_USER/www/yoked.lil-boxes.com/
-    public_html/          ← web root. SPA + api/index.php only.
-        index.html        ← BUILT from app/, committed
-        assets/           ← BUILT, content-hashed, committed
-        api/index.php     ← front controller
-        sw.js + sw.php    ← service worker; registered as /sw.php
-        fonts/ icons/     ← self-hosted, no CDN
-    src/                  ← app code + config.php
-    database/migrations/
-    bin/
-    storage/uploads/      ← progress photos, chmod 700
-```
+## What a deploy does
 
-`app/` holds the SPA **source** and is not deployed — there is no Node on the
-server. It compiles into `public_html/`, and that output is committed.
+1. Tests: PHPStan, PHPUnit against a throwaway MySQL, and the app build.
+2. Builds a release: PHP packages without dev tools, the built app, and a `build.json` naming the
+   commit.
+3. Copies it to `<site>/.deploy/` over SSH and runs `bin/deploy-remote.sh` there, which:
+   - runs database migrations using the **new** code, before switching to it;
+   - swaps `src/`, `vendor/`, `bin/`, `database/` for the new ones, keeping the old ones in
+     `<site>/.deploy/previous`;
+   - copies the new files into `public_html`, removing files an earlier release put there and
+     this one does not. Old hashed files in `public_html/assets` are kept for two weeks, so a page
+     loaded just before the deploy keeps working.
+4. Calls `https://<site>/api/health` until it reports the new commit and no pending migrations.
+   If it never does, the deploy **rolls back** automatically and the workflow fails.
 
-`setup-remote.sh` fails the check if `src/` or `storage/` ends up under
-`public_html`.
+A deploy never touches `config.php`, `storage/`, or files in `public_html` that no release put
+there (for example `.well-known`).
 
----
+**Migrations must not break the code that is still running.** Add tables and columns freely.
+Drop or rename one only in a later release, once no code reads it. A rollback does not undo
+migrations.
 
-## First-time setup
-
-### 1. SSH key
-
-SiteGround requires key auth; passwords are refused.
-
-```sh
-ssh-keygen -t ed25519 -f ~/.ssh/yoked_sg -C "yoked-deploy" -N ""
-cat ~/.ssh/yoked_sg.pub
-```
-
-Paste the public key into **Site Tools → Devs → SSH Keys Manager → Import
-Existing Key**. The private key never leaves your machine.
-
-Verify:
-
-```sh
-ssh -p 18765 -i ~/.ssh/yoked_sg SG_USER@ssh.lil-boxes.com 'php -v'
-```
-
-### 2. Local deploy config
-
-```sh
-cp bin/deploy.env.example bin/deploy.env
-```
-
-Fill in `SG_USER` with the account's SSH username (**Site Tools → Devs → SSH
-Keys Manager**). `bin/deploy.env` is gitignored — it holds no secrets either way
-(the key is referenced by path, credentials live server-side), but the account
-identifier stays out of a public repo.
-
-### 3. Database
-
-Already created. The real name, user, and password are in **Site Tools → MySQL**
-— read them from there rather than from this file. This repo is public, so it
-carries no account identifiers.
-
-| | |
-|---|---|
-| Name | `dbXXXXXXXXXX` (Site Tools → MySQL → Databases) |
-| User | `uXXXXXXXXXXX` (Site Tools → MySQL → Users) |
-| Host | `localhost` |
-
-The user must be **granted on** the database — SiteGround creates users and
-databases separately, and a missing grant produces the same `1045 Access denied`
-error as a wrong password.
-
-### 4. Ship the code
-
-```sh
-bin/deploy.sh --no-migrate
-```
-
-Skip migrating on the first run — `config.php` doesn't exist yet, so there are
-no credentials to migrate with. The script will tell you this and exit 1.
-
-### 5. Create `config.php` on the server
-
-Once, by hand. It is never deployed and never overwritten.
-
-```sh
-ssh -p 18765 -i ~/.ssh/yoked_sg SG_USER@ssh.lil-boxes.com
-cd /home/SG_USER/www/yoked.lil-boxes.com
-cp src/config.example.php src/config.php
-chmod 600 src/config.php
-nano src/config.php
-```
-
-Fill in the database name/user/password, the Anthropic API key, and leave
-`'env' => 'production'`.
-
-### 6. Verify the environment
-
-```sh
-bin/setup-remote.sh
-```
-
-Checks PHP version, required extensions, the directory layout, that `src/` and
-`storage/` are outside the web root, database reachability, and whether the API
-key is set. Creates missing directories. Idempotent.
-
-`php bin/envcheck.php` reports the same environment in more detail, including
-outbound HTTPS reachability to the Claude API. Note that **`imagick` is not
-available to CLI PHP** on this host — `gd` is, and it can re-encode uploads,
-which is the security-relevant part. The image pipeline should prefer imagick and
-fall back to gd.
-
-### 7. Migrate
-
-```sh
-bin/deploy.sh
-```
-
-Or directly:
-
-```sh
-ssh -p 18765 -i ~/.ssh/yoked_sg SG_USER@ssh.lil-boxes.com \
-    'cd /home/SG_USER/www/yoked.lil-boxes.com && php bin/migrate.php'
-```
-
-Migrations 001–005 are applied: 39 tables, 57 foreign keys, plus the seeded
-exercise library and goal presets. Verify with `php bin/dbcheck.php`.
-
----
-
-## Routine deploys
-
-### Build the SPA first, if you changed it
-
-There is no Node on the server, so the client is compiled locally and the build
-output is committed. `public_html/index.html` and `public_html/assets/` ARE the
-deployed app — editing anything under `app/src/` has no effect until you rebuild.
-
-```sh
-cd app
-npm install     # first time, or after package.json changes
-npm run build   # writes ../public_html/index.html + ../public_html/assets/
-cd ..
-```
-
-The build clears `public_html/assets/` before writing (a Vite plugin in
-`app/vite.config.js`), because bundles are content-hashed and would otherwise
-pile up. It does NOT empty the rest of `public_html` — `api/`, `icons/`,
-`fonts/`, `sw.js`, `sw.php` and `.htaccess` all live there and Vite knows
-nothing about them.
-
-`npm run dev` proxies `/api` to the live host, so the client is always developed
-against the real contract rather than a mock.
-
-**On Windows, use the PowerShell script.** `bin/deploy.sh` cannot authenticate:
-Git Bash's `ssh` does not reach the Windows ssh-agent, so a passphrase-protected
-key stalls it. `deploy.ps1` uses the Windows OpenSSH client, which does. Both read
-the same `bin/deploy.env`.
-
-```powershell
-.\bin\deploy.ps1              # ship + migrate
-.\bin\deploy.ps1 -NoMigrate   # ship only
-.\bin\deploy.ps1 -DryRun      # list what would ship, change nothing
-.\bin\deploy.ps1 -Verify      # + envcheck, dbcheck, smoketest, goal tests
-```
-
-From Linux, macOS, or WSL:
-
-```sh
-bin/deploy.sh              # ship + migrate
-bin/deploy.sh --no-migrate # ship only
-bin/deploy.sh --dry-run    # list what would ship, change nothing
-```
-
-Migrating on every deploy is safe: `schema_migrations` makes it a no-op when
-nothing is pending.
-
-### What ships
-
-An **allowlist**, not an exclude list: `src`, `database`, `bin`, `public_html`.
-An exclude list silently ships anything you forget to add to it — and this repo
-has a `source-projects/` tree with live Friendspace credentials in it, so that
-failure mode is not hypothetical.
-
-Never overwritten on the server: `src/config.php`, `storage/`.
-
-### Why tar, not rsync
-
-Git Bash on Windows has no `rsync`, and SiteGround shared hosting doesn't
-guarantee it. `tar` streamed over SSH needs nothing beyond what's already
-there. The tradeoff: every deploy ships every file rather than just changes.
-At this size that's a second or two.
-
----
-
-## Migration runner
-
-```sh
-php bin/migrate.php --status    # applied vs pending
-php bin/migrate.php --dry-run   # what would run
-php bin/migrate.php             # apply pending
-```
-
-Applied filenames are recorded in `schema_migrations` and never re-run.
-Friendspace had numbered migrations but no applied-log, which is how migration
-010 got skipped in a deploy and stayed unnoticed until something broke.
-
-**MySQL DDL is not transactional.** A migration that fails halfway leaves the
-earlier statements applied and does *not* record the file, so a re-run hits
-"table already exists". Fix forward: drop the partial objects, or split the
-file. The runner exits loudly rather than continuing, because a silently
-half-migrated database is far worse.
-
----
-
-## Cron
-
-Once the coaching engine exists, add in **Site Tools → Devs → Cron Jobs**:
+## Site folder layout
 
 ```
-/usr/local/bin/php /home/SG_USER/www/yoked.lil-boxes.com/bin/cron.php
+<site>/                      the folder above public_html
+  config.php                 written by hand, never deployed, never committed
+  build.json                 which commit is live
+  src/ vendor/ bin/ database/
+  storage/                   created on first deploy; for files the app writes
+  public_html/
+    .htaccess  index.html  assets/  api/index.php
+  .deploy/                   deploy work area and the previous release
 ```
 
-Every 15 minutes. It will own weekly plan generation, weekly check-in
-creation, drift detection, and nudge escalation — all the things that must
-happen without a user opening the app.
+## One-time setup: dev
 
-`bin/cron.php` does not exist yet.
+### On SiteGround (Site Tools for the subdomain)
 
----
+1. **PHP 8.4.** *Devs → PHP Manager*: set the site's version to 8.4.
+2. **HTTPS.** *Security → SSL Manager*: make sure the subdomain has a certificate. Then
+   *Security → HTTPS Enforce*: on.
+3. **Database user.** *Site → MySQL → Users*: create a user, give it all privileges on the dev
+   database, and keep the password for `config.php`.
+4. **Deploy key.** On your own computer:
 
-## Rollback
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "yoked deploy" -f yoked-deploy
+   ```
 
-No automated rollback. Options, in order of preference:
+   That makes `yoked-deploy` (private) and `yoked-deploy.pub` (public). In *Devs → SSH Keys
+   Manager → Import*, paste the contents of `yoked-deploy.pub`. GitHub cannot type a passphrase,
+   so this key has none; keep the private half only in GitHub secrets, then delete the local copy.
+5. **SSH details.** *Devs → SSH Keys Manager → (the key) → SSH Credentials* shows the host,
+   username and port (usually 18765). Record the server's host key:
 
-1. **Roll forward.** `git checkout <last-good-sha>` then `bin/deploy.sh
-   --no-migrate`. Fastest, and correct for a bad code deploy.
-2. **Schema rollback.** There are no `down` migrations, deliberately — they're
-   usually wrong when you need them. Write a new numbered migration that
-   reverses the change.
-3. **Database restore.** Site Tools → Backups. SiteGround keeps daily backups.
-   Loses data written since the snapshot.
+   ```bash
+   ssh-keyscan -p 18765 <ssh host>
+   ```
 
-Before anything destructive on a live database, take a manual backup in Site
-Tools first.
+   Keep the output lines for `SG_KNOWN_HOSTS`.
+6. **PHP on the command line.** Connect once and check the version:
 
----
+   ```bash
+   ssh -i yoked-deploy -p 18765 <user>@<ssh host> php -v
+   ```
 
-## Troubleshooting
+   If it is not 8.4, find the 8.4 binary (`ls /usr/local/php*/bin/php`) and set `PHP_BIN` below.
+7. **config.php.** Still over SSH, in the site folder (the one that contains `public_html`):
 
-**`Permission denied (publickey)`** — key not imported, or the wrong key. Check
-`SG_SSH_KEY` in `bin/deploy.env` and confirm the `.pub` is in SSH Keys Manager.
+   ```bash
+   cd ~/www/dev.yoked.lil-boxes.com
+   nano config.php
+   chmod 600 config.php
+   ```
 
-**`Not configured: copy src/config.example.php`** — `config.php` missing on the
-server. Step 5.
+   Paste `config.example.php` from this repo and fill in the database name, user and password,
+   and the Anthropic API key. Keep `'env' => 'dev'`.
+8. **Caching.** If SiteGround's Dynamic Cache is on for the subdomain (*Speed → Caching*), exclude
+   `/api` from it. The app already marks every API response as not cacheable.
 
-**Database connection fails in `setup-remote.sh`** — credentials wrong in
-`config.php`, or the DB user isn't granted on that database. Re-check Site
-Tools → MySQL.
+### On GitHub (repository Settings → Environments)
 
-**Migration says "table already exists"** — a previous run failed partway. See
-the DDL note above.
+Create an environment named **`dev`** and add:
 
-**`tar: command not found`** on the remote — unexpected on SiteGround; would
-mean falling back to SFTP upload.
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `SG_SSH_KEY` | The whole contents of the private key file `yoked-deploy` |
+| Secret | `SG_KNOWN_HOSTS` | The `ssh-keyscan` output |
+| Secret | `SG_HOST` | SSH host |
+| Secret | `SG_PORT` | SSH port, usually `18765` |
+| Secret | `SG_USER` | SSH username |
+| Variable | `SITE_DIR` | `/home/customer/www/dev.yoked.lil-boxes.com` |
+| Variable | `SITE_URL` | `https://dev.yoked.lil-boxes.com` |
+| Variable | `PHP_BIN` | Only if step 6 found that plain `php` is not 8.4 |
 
-**A code change did not appear in the browser** — did you rebuild? `app/src/`
-is source; `public_html/assets/` is what ships. See "Build the SPA first" above.
+The repository is public: anything in a secret stays private, but values in workflow logs and
+variables are visible to collaborators. Keep credentials in secrets only.
 
-**An `.htaccess` header or rewrite rule has no effect on a `.js`, `.css`,
-image, or font file** — expected, and not fixable there. nginx sits in front of
-Apache and serves those extensions straight off disk with its own one-year
-`Expires`, so Apache never sees the request. Diagnose by looking at the response
-headers: Apache-handled responses carry `X-Httpd-Modphp: 1`; nginx-served ones
-show `Expires` + `X-Proxy-Cache-Info` and nginx's own ETag format. `.html`,
-`.webmanifest` and `.php` DO reach Apache, so rules for those work.
+### First deploy and accounts
 
-This is why the service worker is registered as **`/sw.php`**, not `/sw.js`. A
-worker cached for a year cannot be recalled and it governs every other cache, so
-`sw.php` reads `sw.js` off disk and sets `Cache-Control: no-cache` plus
-`Service-Worker-Allowed: /` itself. Rewriting `^sw\.js$` does not work either —
-nginx matches the URI before Apache is consulted. Leave this alone.
+1. *Actions → Deploy to dev → Run workflow*, picking the branch to deploy (or merge to `main`).
+2. Create the accounts over SSH. There is no sign-up screen. The command asks for the password
+   twice and never shows it:
 
-**A route returns an HTML 403 instead of your JSON** — the host's WAF rejected
-it before PHP ran. Tell them apart by the body: your errors are JSON with
-`X-Httpd-Modphp` on the response; a WAF block is `Content-Type: text/html` with
-no such header. Known trigger: any path ending in `/env`, which reads as a probe
-for a leaked `.env` file. `GET /api/runtime` is named that way for this reason —
-it was `/api/env` and was silently unreachable.
+   ```bash
+   cd ~/www/dev.yoked.lil-boxes.com && php bin/user.php create --email=you@example.com --name="Your Name"
+   ```
 
-**A stale asset still 200s after deploy** — the deploy clears the server's
-`assets/` directory, but nginx's proxy cache may briefly still serve a deleted
-file. It expires on its own, and it is mildly useful: a user mid-session on the
-old bundle does not break. Confirm against the filesystem, not curl, if you need
-the truth.
+   Other commands: `php bin/user.php list`, `password --email=...` (also signs out remembered
+   devices), `signout-everywhere --email=...`.
 
-**`Too many attempts. Try again in a few minutes.`** during testing — the login
-and register limits are 5/hour by design. `php bin/clear-limits.php` clears the
-auth buckets (`--all` also clears the AI call cap, which is a cost control, so
-be deliberate).
+## One-time setup: production
 
-**Registration says the invite is invalid and there are no users yet** — the
-invite gate has no first-user exception, on purpose. Bootstrap on the CLI:
-`php bin/make-invite.php --owner` prints a code, then
-`php bin/make-invite.php --clean-bootstrap` after you have registered.
-`--list` shows users and unused invites.
+Same steps as dev, with these differences:
 
-**Do not run `bin/test-plans.php` twice concurrently.** Its teardown deletes
-test users by name prefix, not by the ids it created, so overlapping runs delete
-each other's users mid-flight. It surfaces as an FK violation on `plan_versions`
-or `No such user: <id>`, both of which look like a bug in the code under test.
-The suite makes live API calls and runs for several minutes.
+1. **Retire the old app first.** In the production site's folder:
+   - Back up the old database (*Site → MySQL → phpMyAdmin → Export*) and download a copy of the
+     old files.
+   - Remove the old app's cron job (*Devs → Cron Jobs*).
+   - Clear the old files out of the site folder and `public_html`. Keep `public_html/.well-known`.
+     A deploy only removes files a release put there, so it would leave the old app's files
+     behind.
+   - Use a **fresh database** (recommended) or drop every old table. Nothing from the old app
+     carries over.
+2. Write `config.php` with `'env' => 'production'` and the production database.
+3. Create a GitHub environment named **`production`** with the same secrets and variables
+   (production values). Under *Deployment protection rules*, add yourself as a **required
+   reviewer**, so each production deploy waits for your approval. Under *Deployment branches*,
+   allow `main` only.
+4. Deploy: *Actions → Deploy to production → Run workflow* (on `main`), then approve it.
+
+## When something goes wrong
+
+- **A deploy fails before "Migrate and switch"**: nothing on the server changed.
+- **A migration fails**: the old code is still running. The workflow log shows which file and
+  statement failed. Fix it in a new commit.
+- **The health check fails**: the deploy rolled itself back. Look at the health output in the log
+  and at the PHP error log (*Site Tools → Statistics → Error Log*).
+- **Roll back by hand** (one step back, from a checkout of this repo):
+
+  ```bash
+  ssh -p 18765 <user>@<ssh host> 'bash -s -- rollback /home/customer/www/<site> php' < bin/deploy-remote.sh
+  ```
+
+  Or deploy an older commit: revert on `main` and deploy again.
+- **"The '…' environment is missing: …"**: a secret or variable from the tables above is not set
+  on that GitHub environment.
+
+## Local development
+
+```bash
+composer install
+cd app && npm ci && npm run build && cd ..
+cp config.example.php config.php     # point it at a local database; set session.secure to false for http
+php bin/migrate.php
+php bin/user.php create --email=you@example.com --name="You"
+php -S 127.0.0.1:8080 bin/dev-router.php
+```
+
+For live reloading while working on the app, run `npm run dev` in `app/` as well and open
+`http://127.0.0.1:5173`; it forwards `/api` to the PHP server.
+
+Tests need a local MySQL user that can create and drop a `yoked_test` database (see the defaults
+in `phpunit.xml.dist`; override with `YOKED_TEST_DB_*` environment variables):
+
+```bash
+composer check     # PHPStan, then PHPUnit
+```

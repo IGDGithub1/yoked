@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Yoked;
+
+use Throwable;
+use Yoked\Auth\Auth;
+use Yoked\Auth\Users;
+use Yoked\Db\Db;
+use Yoked\Db\Migrator;
+use Yoked\Http\Context;
+use Yoked\Http\HttpError;
+use Yoked\Http\Request;
+use Yoked\Http\Response;
+use Yoked\Http\Router;
+use Yoked\Http\Session;
+use Yoked\Routes\HealthRoutes;
+use Yoked\Routes\SessionRoutes;
+use Yoked\Security\Csrf;
+use Yoked\Security\RateLimit;
+
+/**
+ * The API kernel: one request in, one response out.
+ *
+ * The front controller in public_html/api/index.php builds a Request from PHP's globals and
+ * sends what comes back. Tests call handle() directly, so the whole API runs in-process against
+ * a real database with no web server.
+ */
+final class App
+{
+    public readonly Users $users;
+    public readonly Auth $auth;
+    public readonly RateLimit $rateLimit;
+    private readonly Router $router;
+
+    public function __construct(
+        public readonly Config $config,
+        public readonly Db $db,
+        public readonly string $root,
+        public readonly Clock $clock = new Clock(),
+    ) {
+        $this->users     = new Users($db);
+        $this->auth      = new Auth($db, $this->users, $clock, $config->bool('session.secure', true));
+        $this->rateLimit = new RateLimit($db, $clock);
+
+        $this->router = new Router();
+        HealthRoutes::register($this->router, $this);
+        SessionRoutes::register($this->router, $this);
+    }
+
+    public static function boot(string $root): self
+    {
+        date_default_timezone_set('UTC');
+        $config = Config::load(Config::pathFor($root));
+        return new self($config, Db::fromConfig($config), $root);
+    }
+
+    public function migrator(): Migrator
+    {
+        return new Migrator($this->db, $this->root . '/database/migrations');
+    }
+
+    public function handle(Request $request, Session $session): Response
+    {
+        $ctx = new Context($request, $session);
+        try {
+            Csrf::verify($ctx);
+            $response = $this->router->dispatch($ctx);
+        } catch (HttpError $e) {
+            $response = $e->toResponse();
+        } catch (Throwable $e) {
+            error_log(sprintf('[yoked] %s: %s in %s:%d', $e::class, $e->getMessage(), $e->getFile(), $e->getLine()));
+            $response = Response::json([
+                'error' => 'Something went wrong on our side. Try again in a moment.',
+                // The detail helps on dev and must never reach a user in production.
+                ...($this->config->isProduction() ? [] : ['detail' => $e->getMessage()]),
+            ], 500);
+        }
+        return $response->withCookies($ctx->cookies());
+    }
+}

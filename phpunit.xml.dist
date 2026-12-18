@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         cacheDirectory=".phpunit.cache"
+         colors="true"
+         failOnRisky="true"
+         failOnWarning="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         beStrictAboutOutputDuringTests="true">
+    <testsuites>
+        <testsuite name="all">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+    <php>
+        <!-- A local throwaway database, rebuilt on every run. Never the dev or prod site's. -->
+        <env name="YOKED_TEST_DB_HOST" value="127.0.0.1" force="false"/>
+        <env name="YOKED_TEST_DB_PORT" value="3306" force="false"/>
+        <env name="YOKED_TEST_DB_NAME" value="yoked_test" force="false"/>
+        <env name="YOKED_TEST_DB_USER" value="yoked" force="false"/>
+        <env name="YOKED_TEST_DB_PASS" value="yoked" force="false"/>
+    </php>
+</phpunit>

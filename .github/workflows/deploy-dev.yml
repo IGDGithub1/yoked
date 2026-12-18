@@ -1,0 +1,24 @@
+# Every push to main is tested and, if green, deployed to the dev site.
+# "Run workflow" deploys whichever branch you pick in its "Use workflow from" menu, which is
+# how to try a branch on dev before merging it.
+name: Deploy to dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    if: github.repository == 'IGDGithub1/yoked'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+    secrets: inherit

@@ -1,0 +1,231 @@
+# Step 1: Your program
+
+**Status: draft for review.** Nothing in this document is built yet beyond accounts. The questions
+at the end need answers before work starts.
+
+## Goal
+
+A signed-in user answers a short training quiz and gets a 4-week program they would actually
+follow. They can read all of it ahead of time: every week, every session, every exercise, and why
+it was chosen.
+
+**Checkpoint:** both users read their programs and answer three things: *Would you follow this?
+Can you do every exercise where you train? What would you change?* Step 2 starts once the answers
+are mostly "yes, yes, not much".
+
+## In and out
+
+| In step 1 | Not in step 1 |
+|---|---|
+| Training quiz (12 to 15 questions), editable later | Logging sets, weights, or workouts (step 2) |
+| Claude writes a 4-week program; code checks it | Weight suggestions from history (step 3) |
+| "Not quite": revise the draft with a note, before starting | Changing a program once it has started (steps 3 and 4) |
+| Start the program on a chosen date | Chat, swaps (step 4) |
+| Read-only program, week, session, and exercise views | Food, buddies, notifications, offline mode |
+| Exercise library imported and cleaned up | Exercise images (see licensing) |
+| Claude call log with token counts and cost | Sign-up screen (accounts are made with `bin/user.php`) |
+
+## The flow
+
+1. **First sign-in** goes to the quiz. The browser's timezone is saved without asking.
+2. **Quiz:** one question per screen, back and forward, progress saved as you go.
+3. **Making your program:** a waiting screen while Claude works (typically 30 to 90 seconds).
+   It is safe to leave and come back.
+4. **Your draft program:** what the program is and why (a short paragraph), the weekly
+   schedule, and the four weeks at a glance. Two buttons: **Start this program** and **Not quite**.
+   - *Not quite* asks "What should change?" (free text) and makes a revised draft from the
+     current one. Each revision is a new draft; earlier drafts are kept but not shown.
+   - *Start* asks for a start date (next Monday by default, or this week).
+5. **Program views** (read-only):
+   - **Week:** the training days of any week, past or future, with session names and focus.
+   - **Session:** the exercises in order. For each: sets × reps (or time), effort target, rest,
+     and a coaching note.
+   - **Exercise:** the main muscles, the equipment, two or three short form cues, and the
+     step-by-step instructions where the library has them.
+6. **Retake the quiz** from settings. Until step 2 begins, a new answer set can produce a new
+   program; once a program has started, it is archived and a new one replaces it.
+
+## The quiz
+
+Fourteen questions. Each says what it changes. The questions are defined on the server, which
+validates the answers, so the app and the prompt can never disagree about them.
+
+| # | Question | Answer | What it changes |
+|---|---|---|---|
+| 1 | What is your main goal? | One of: build muscle, get stronger, lose fat and keep muscle, general fitness | Rep ranges, rest, exercise order |
+| 2 | How long have you been training consistently? | Under 6 months, 6 months to 2 years, over 2 years | Volume limits, exercise difficulty, week-to-week scheme |
+| 3 | How many days a week can you train? | 2 to 6 | Number of sessions; the split |
+| 4 | Which days work best? | Weekday picker, optional | When sessions land |
+| 5 | How long can a session be? | 30, 45, 60, 75, or 90 minutes | Exercises and sets per session (checked by code) |
+| 6 | Where do you train? | Commercial gym, home gym, minimal equipment | Starting equipment list for question 7 |
+| 7 | What equipment do you have? | Checklist, filled in from question 6 | Which exercises are allowed (checked by code) |
+| 8 | Anything that hurts or limits you? | Checklist (lower back, knees, shoulders, elbows, wrists, hips, neck) plus a note | Exercise choices; explained in the rationale |
+| 9 | Any exercises you will not do? | Pick from the library, optional | Hard exclusions (checked by code) |
+| 10 | Any exercises you love? | Pick from the library, optional | Preferences Claude tries to keep |
+| 11 | Anything to focus on? | Up to two: chest, back, shoulders, arms, glutes, legs, core | Extra volume for those areas |
+| 12 | How much cardio do you want in the plan? | None, a short finisher, or separate sessions | Cardio slots |
+| 13 | Weights in pounds or kilograms? | lb or kg | Display only; saved to the account |
+| 14 | Anything else your coach should know? | Free text, optional | Passed to Claude as written |
+
+## What a program is
+
+A program is a **template plus a schedule**, not four copies of every week.
+
+- **Sessions** (A, B, C, ...): one per training day per week. Each has a name ("Upper A"),
+  a focus, and an ordered list of **slots**.
+- **Slots:** one exercise each, with sets, a rep range (or a time range), an effort target
+  (reps in reserve), rest, an optional coaching note, and an optional superset group. **Each slot
+  has a permanent id.** In step 2, logs attach to slot ids; in step 3, edits change a slot and
+  keep its id where the intent continues.
+- **Weeks:** code builds the four weeks from the sessions using a scheme chosen by experience,
+  for example:
+
+  | Experience | Week 1 | Week 2 | Week 3 | Week 4 |
+  |---|---|---|---|---|
+  | Under 6 months | Learn the movements, 3 reps in reserve | 2 in reserve | 2 in reserve | 1 to 2 in reserve |
+  | 6 months or more | Calibrate, 3 in reserve | 2 in reserve | 1 in reserve | Lighter: about two thirds of the sets, 3 in reserve |
+
+  Week 1 is calibration in every scheme: the user picks weights that leave the target reps in
+  reserve. Step 2 records them; step 3 progresses from them.
+- **Schedule:** code assigns sessions to the user's chosen days, spreading them so the same
+  muscles are not trained on back-to-back days where it can avoid it.
+
+Claude does not write week numbers, dates, or loads in step 1. It writes the sessions and slots,
+a short rationale, and a one-line reason for each exercise choice.
+
+## How a program gets made
+
+```
+answers ─► code picks the candidate exercises ─► Claude writes sessions and slots
+        ─► code validates ─► (one repair round if needed) ─► saved as a draft
+```
+
+1. **Candidates (code).** From the library: exercises marked *programmable*, whose equipment the
+   user has, minus the user's exclusions. This list goes in the prompt, so Claude can only choose
+   real exercises the user can do.
+2. **Generate (Claude).** One request to `claude-opus-5-5` with:
+   - adaptive thinking at effort `high` (rare and important, so it is worth the extra thought);
+   - structured output (`output_config.format`), a JSON schema for sessions, slots, rationale,
+     and reasons;
+   - the system prompt and candidate list first, marked for prompt caching, then the answers;
+   - streaming, so a long response cannot time out the HTTP call;
+   - server-side refusal fallbacks turned on (the recommended default; a fitness program should
+     never trigger one, but if it does the request still completes).
+3. **Validate (code).** Every rule below. If anything fails, the errors go back to Claude in the
+   same conversation and it returns a corrected program. One repair round at most.
+4. **Save.** The draft is stored with the answers it was made from, the prompt version, and the
+   call log. If validation still fails, the draft is marked failed, the user sees "We could not
+   make a program from these answers. Try again, or change an answer.", and the errors are logged.
+
+**Revisions** use the same steps. Claude gets the current draft plus the user's note, and must
+keep unchanged slots as they are.
+
+**Long requests on shared hosting.** Generation may take longer than SiteGround lets a web
+request run. The plan: the `POST` saves a *generating* program and returns at once; the work
+continues after the response is sent (`fastcgi_finish_request()`), and the app polls until the
+program is ready or failed. **First task of step 1:** confirm on dev that a request can keep
+working for 3 minutes after its response is sent. If it cannot, fall back to a cron job that
+picks up waiting generations every minute.
+
+### Validation rules (code)
+
+- Exactly as many sessions as the training days chosen.
+- Every exercise is in the candidate list. No exercise twice in one session.
+- Sets 1 to 6 per slot. Reps between 1 and 30, minimum not above maximum. Timed exercises use
+  10 to 180 seconds. Rest 30 to 300 seconds. Effort target 0 to 4 reps in reserve.
+- **Time fits.** Estimated session length is no more than the chosen length plus 10%. Estimate:
+  5 minutes of warm-up, then for each slot: sets × 45 seconds of work, rest between sets, and
+  1.5 minutes to set up. (Constants tuned with the users in the checkpoint.)
+- **Weekly volume.** Hard sets per muscle per week, counting 1 for a primary muscle and 0.5 for
+  a secondary one, stay inside a band by experience: under 6 months 6 to 12, then 8 to 16, then
+  over 2 years 10 to 20. The band applies to chest, back, shoulders, quadriceps, hamstrings and
+  glutes. Arms, calves and core have only the upper limit. A focus area may go 4 sets higher.
+- Text fields have length limits; the rationale is at most about 120 words.
+
+## The exercise library
+
+`database/seed/exercises.json` holds 1002 exercises from the first version (its README says
+where they came from). Before step 1 uses them:
+
+1. **Import** into an `exercises` table (plus `exercise_aliases`) with a seed script that can be
+   run again safely.
+2. **Clean up** the known problems:
+   - duplicate pairs such as push-up / pushups and pull-up / pullups: merge them, keep one, alias
+     the other;
+   - 5 aliases that point at the wrong exercise;
+   - the main lifts (bench press, overhead press, deadlift and others) have no level;
+   - 3 Olympic lifts that slipped through: remove them;
+   - `box` and `plyo_box` are the same equipment: merge;
+   - wrong `load_type` on a few rows (monster walk, lunge sprint, side-hop sprint);
+   - `mechanic` disagrees with `pattern` in about 75 rows: drop `mechanic` and use `pattern`.
+3. **Mark a programmable set** of about 200 well-known exercises that Claude may prescribe. The
+   other 800 stay in the library for later (search, logging an extra exercise, swaps). A smaller,
+   familiar list makes better programs and a smaller prompt.
+4. **Cues.** Each programmable exercise gets two or three short form cues, written once by Claude
+   in a single batch run, reviewed by a person, and stored in the table. The library's longer
+   step-by-step instructions are shown under them where they exist.
+
+**Licensing** (checked December 2026):
+- *free-exercise-db* exercise data, instructions included, is public domain (the Unlicense), so
+  the instructions can be shown. Its **images are not cleared**: the project itself says not to
+  assume they are public domain. Step 1 shows no images and never hot-links them.
+- *2024 Adult Compendium* rows carry only names and MET values, which step 1 does not use. Cite
+  the Compendium if MET values are ever shown.
+
+## Data
+
+| Table | Holds |
+|---|---|
+| `exercises` | slug, name, category, pattern, primary muscle, secondary muscles, equipment (all required), load type, level, programmable flag, cues, source |
+| `exercise_aliases` | other names for an exercise |
+| `quiz_answers` | the user's current answers (JSON, with a schema version) |
+| `programs` | user, status (generating, draft, failed, active, archived), the answers it was made from, rationale, start date, the draft it revises, prompt version, error |
+| `program_sessions` | program, code (A, B, ...), name, focus, position, weekday |
+| `program_slots` | session, position, exercise, sets, rep or time range, effort target, rest, note, superset group, reason. The id is permanent |
+| `ai_calls` | user, purpose, model, status, input / output / cache tokens, cost, duration, request id, stop reason, error |
+
+Weeks are computed from the scheme and are not stored in step 1. They will be stored once step 3
+starts editing individual weeks.
+
+## Endpoints
+
+| Method and path | Does |
+|---|---|
+| `GET /api/quiz` | The questions, plus the user's saved answers |
+| `PUT /api/quiz` | Save answers (partial answers allowed, all validated) |
+| `POST /api/programs` | Start making a draft from the current answers |
+| `GET /api/programs/current` | The active program, or the newest draft, with sessions, slots, and the four weeks |
+| `GET /api/programs/{id}` | One program (used while polling a generation) |
+| `POST /api/programs/{id}/revise` | Make a revised draft from a note |
+| `POST /api/programs/{id}/start` | Start a draft on a date |
+| `GET /api/exercises/{slug}` | One exercise with its cues |
+
+## Testing
+
+- The Claude client sits behind an interface. Tests use a fake that returns recorded responses,
+  so the suite never calls Claude and never costs money.
+- Validation rules each have tests with small hand-written programs, including the failure path
+  and the repair round.
+- `bin/program.php --email=... --dry-run` prints the exact prompt, the candidate count, and a
+  token count (the free token-counting endpoint) without generating.
+- The first live generations happen on dev, with your go-ahead.
+
+## Cost
+
+Rough figures for one generation with Claude Opus 5.5 ($4 per million input tokens, $20 per
+million output tokens): about 10,000 input tokens (instructions, about 200 candidate exercises,
+answers) and 8,000 to 15,000 output tokens, thinking included. That is about **$0.20 to $0.35 per
+program**, and the same again for each revision. A repair round adds up to one more. For two users
+with a few revisions each, step 1 should cost a few dollars in total. The `ai_calls` table gives
+the real numbers.
+
+## Questions for you
+
+1. **The quiz.** Is anything missing from the 14 questions, or anything you would cut?
+2. **The week-to-week scheme.** Is it right that code picks it from experience (with a lighter
+   fourth week for anyone past six months), rather than Claude choosing per person?
+3. **Start date.** Next Monday by default, with "start this week" as the other choice: right?
+4. **No exercise images** in step 1 (their license is unclear), with short cues and the
+   public-domain instructions instead. Acceptable, or should finding images be part of step 1?
+5. **The programmable list.** I will draft the ~200 exercises; do you want to review the list,
+   or judge it through the programs it produces?

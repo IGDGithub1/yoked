@@ -1,0 +1,139 @@
+# The deploy itself, shared by deploy-dev.yml and deploy-prod.yml. Not run on its own.
+#
+# Needs, on the GitHub environment it deploys to (Settings > Environments):
+#   secrets  SG_SSH_KEY      private key whose public half is in SiteGround's SSH Keys Manager
+#            SG_KNOWN_HOSTS  the server's host key line(s), from ssh-keyscan
+#            SG_HOST, SG_PORT, SG_USER
+#   vars     SITE_DIR        the site folder on the server, the one above public_html
+#            SITE_URL        https://... of the site, used for the health check
+#            PHP_BIN         optional: the PHP 8.4 command on the server, if plain `php` is older
+# See docs/DEPLOY.md.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.SITE_URL }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      SITE_DIR: ${{ vars.SITE_DIR }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
+    steps:
+      - name: Check the environment is set up
+        env:
+          SG_SSH_KEY: ${{ secrets.SG_SSH_KEY }}
+          SG_KNOWN_HOSTS: ${{ secrets.SG_KNOWN_HOSTS }}
+          SG_HOST: ${{ secrets.SG_HOST }}
+          SG_PORT: ${{ secrets.SG_PORT }}
+          SG_USER: ${{ secrets.SG_USER }}
+        run: |
+          missing=()
+          for name in SG_SSH_KEY SG_KNOWN_HOSTS SG_HOST SG_PORT SG_USER SITE_DIR SITE_URL; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::The '${{ inputs.environment }}' environment is missing: ${missing[*]}. See docs/DEPLOY.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Install PHP packages (no dev tools)
+        run: composer install --no-dev --no-interaction --no-progress --optimize-autoloader
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Build the app
+        working-directory: app
+        run: npm ci && npm run build
+
+      - name: Package the release
+        run: |
+          bin/package.sh build/release
+          tar -C build/release -czf release.tar.gz .
+          ls -lh release.tar.gz
+
+      - name: Set up SSH
+        env:
+          SG_SSH_KEY: ${{ secrets.SG_SSH_KEY }}
+          SG_KNOWN_HOSTS: ${{ secrets.SG_KNOWN_HOSTS }}
+          SG_HOST: ${{ secrets.SG_HOST }}
+          SG_PORT: ${{ secrets.SG_PORT }}
+          SG_USER: ${{ secrets.SG_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SG_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SG_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          {
+            echo "Host site"
+            echo "  HostName $SG_HOST"
+            echo "  Port $SG_PORT"
+            echo "  User $SG_USER"
+            echo "  IdentityFile ~/.ssh/deploy_key"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+            echo "  ServerAliveInterval 15"
+          } > ~/.ssh/config
+
+      - name: Upload
+        run: |
+          # shellcheck disable=SC2029 # expanded here, on the runner, on purpose
+          ssh site "mkdir -p $(printf '%q' "$SITE_DIR/.deploy")"
+          scp -q release.tar.gz "site:$SITE_DIR/.deploy/release.tar.gz"
+
+      - name: Migrate and switch to the new release
+        id: switch
+        run: |
+          # shellcheck disable=SC2029 # expanded here, on the runner, on purpose
+          ssh site "bash -s -- deploy $(printf '%q' "$SITE_DIR") $(printf '%q' "$PHP_BIN")" < bin/deploy-remote.sh
+
+      - name: Health check
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            body=$(curl -fsS -H 'Cache-Control: no-cache' "$SITE_URL/api/health?deploy=$GITHUB_SHA" || true)
+            echo "attempt $attempt: $body"
+            if printf '%s' "$body" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .build.sha == $sha' > /dev/null; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::$SITE_URL/api/health did not report this commit as healthy."
+          exit 1
+
+      - name: Roll back
+        if: failure() && steps.switch.outcome == 'success'
+        run: |
+          # shellcheck disable=SC2029 # expanded here, on the runner, on purpose
+          ssh site "bash -s -- rollback $(printf '%q' "$SITE_DIR") $(printf '%q' "$PHP_BIN")" < bin/deploy-remote.sh
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

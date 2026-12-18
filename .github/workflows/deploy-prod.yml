@@ -1,0 +1,33 @@
+# Production is only ever deployed by hand: Actions > Deploy to production > Run workflow.
+# It deploys the current main after running the full test suite again. Add yourself as a
+# required reviewer on the "production" environment to get a final approve step.
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Only main goes to production
+    if: github.repository == 'IGDGithub1/yoked'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Production deploys come from main. Pick main in the 'Use workflow from' menu; use 'Deploy to dev' to try a branch."
+            exit 1
+          fi
+
+  ci:
+    needs: guard
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit

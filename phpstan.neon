@@ -1,0 +1,8 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        - bin
+        - public_html/api
+        - tests
+    tmpDir: .phpstan-cache

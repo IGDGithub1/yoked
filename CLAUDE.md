@@ -1,224 +1,103 @@
-# CLAUDE.md
+# Yoked
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+A training coach: a short quiz, a program written by Claude, a gym screen for logging, and a
+program that adapts from what you did. This is a rebuild; the first version is on the `classic`
+branch for reference only. Nothing from it carries over except the exercise seed.
 
-## What this is
+Read `docs/PRINCIPLES.md` before changing anything substantial. The current step's spec lives in
+`docs/specs/`. Deploys are in `docs/DEPLOY.md`.
 
-Yoked: an AI personal trainer and nutrition coach. Claude authors each user's weekly workout
-and menu, observes what they actually do, and adapts. PHP 8.4 / MySQL 8.4 / React 18 SPA / PWA
-on SiteGround shared hosting. No framework, no Composer.
+## Current state
 
-`README.md` covers the feature status table, the specs index, and the load-bearing product
-decisions. Read it. This file covers what the README does not: how to run things, and the
-architecture that only becomes visible after reading several files.
+- Done: accounts (sign-in, remember-me, CSRF, rate limiting), migrations, health check, CI,
+  deploys to dev and production, a deliberately plain app shell.
+- Next: step 1, "Your program" (`docs/specs/01-your-program.md`). Its open questions need the
+  owner's answers before work starts.
+- The visual design is being chosen. Do not invent a palette or type scale in the app until a
+  direction is approved. The first version's look is not to be reused.
 
-## Working on this codebase
+## Stack
 
-**There is no local PHP.** Everything runs on the server over SSH. `php -l`, the test suites,
-the CLI scripts — all of it. Deploy first, then run.
-
-**Deploy from PowerShell, not the Bash tool.** `bin/deploy.sh` needs an ssh-agent that Git Bash
-cannot reach on this machine. Use `.\bin\deploy.ps1`. SSH is port **18765**; port 22 is closed,
-and its timeout reads like a firewall block rather than a wrong port.
-
-**Never pass inline PHP over ssh.** Quoting breaks in ways that produce confusing errors. Write
-a script, `scp` it, run it, remove it.
-
-**Never bulk-edit files with PowerShell `Get-Content`/`Set-Content`.** It writes a UTF-8 BOM —
-which in PHP is output before `<?php`, so the file dies with a `strict_types` error that
-`php -l` reports without a reason unless you pass `-d display_errors=1` — and it mojibakes every
-non-ASCII character through cp1252. The BOM fails loudly; the mojibake compiles fine and
-surfaces later as a string comparison failing for no visible reason. Use the Edit tool, or
-`sed -i` via Bash.
+- PHP 8.4, no framework. `Yoked\` → `src/` (PSR-4). Composer, with the official Anthropic PHP SDK.
+- MySQL 8. Plain SQL migrations in `database/migrations/NNNN_name.sql`, applied in order.
+- React 19 + TypeScript + Vite in `app/`, built to `app/dist`, served as static files.
+- SiteGround shared hosting: Apache behind nginx, SSH on port 18765, no Node on the server.
 
 ## Commands
 
-```powershell
-.\bin\deploy.ps1                 # ship src, database, bin, public_html + run migrations
-.\bin\deploy.ps1 -DryRun         # list what would ship
-.\bin\deploy.ps1 -Verify         # + envcheck, dbcheck, smoketest, goal tests
-.\bin\deploy.ps1 -NoMigrate      # ship without migrating
-.\bin\reseed-ui.ps1              # re-seed the three browser fixtures
+```bash
+composer check                         # PHPStan (level 8), then PHPUnit
+vendor/bin/phpunit --filter SessionTest
+cd app && npm run build                # typecheck + build
+php -S 127.0.0.1:8080 bin/dev-router.php
+php bin/migrate.php [--status]
+php bin/user.php create --email=... --name="..."
 ```
 
-```sh
-# On the server, after deploying:
-bash bin/testall.sh              # every PHP suite, ~20s, free
-bash bin/lintall.sh              # parse-check every PHP file
-php bin/test-plans.php           # one suite
-php bin/test-plans.php --live    # + real generations: costs money, minutes
-php bin/migrate.php --status     # what is applied, what is pending
-php bin/cron.php --dry-run       # what the sweep would do, no API calls
-php bin/cron.php --job=weekly_plan --user=42
-php bin/aicalls.php              # last 20 API calls: tokens, retries, cost
-php bin/aicalls.php 100          # more of them
+Tests need local MySQL; defaults are in `phpunit.xml.dist` (`yoked_test`, user `yoked`). The test
+bootstrap drops and recreates that database on every run and refuses any name not ending `_test`.
+
+## Layout
+
+```
+src/App.php              wiring, routing, error handling: App::handle(Request, Session): Response
+src/Routes/*Routes.php   one class per area; register() adds its routes
+src/Http/                Request, Response, Router, sessions, cookies, HttpError
+src/Auth/ src/Security/  accounts, remember-me tokens, CSRF, rate limits
+src/Db/                  Db (thin PDO wrapper), Migrator
+public_html/             .htaccess and api/index.php, the only PHP the web server can reach
+bin/                     CLI scripts (they 404 over the web) and deploy scripts
+tests/                   PHPUnit; tests/Support has TestCase, TestClient, FrozenClock
+app/src/                 the React app; api.ts is the only place that calls the server
+database/seed/           exercises.json and its README (provenance, fields, known problems)
 ```
 
-```sh
-cd app
-npm run build                    # Vite → public_html/ (deploy after)
-npm run drive                    # re-seed fixtures, then drive the browser
-npm run drive:logging            # skip the re-seed (only right after a manual seed)
-```
+## Rules
 
-`bin/testall.sh` reports a suite as passing only on an explicit `N passed, 0 failed` AND exit 0.
-An earlier version matched a progress line and announced ALL GREEN over a run killed by a
-timeout.
+**Product**
+- Rules in code, judgment in Claude. Claude's output is validated by code before it is saved.
+- After a program exists, change it with small named edits, never by regenerating it.
+- Program slots have permanent ids; logs and edits refer to them.
 
-That match is anchored end to end, so **a summary line with anything trailing it reads as NO
-SUMMARY** and the suite is reported broken. `test-claude.php` printed
-`22 passed, 0 failed (offline — API calls skipped)` and would never have matched. Notes go on
-the line after.
+**Security and secrets (the repository is public)**
+- Never commit `config.php`, keys, hostnames tied to an account, database names or user data.
+  Server settings live in `<site>/config.php` (above `public_html`) and in GitHub environment
+  secrets.
+- Never put a password in a command-line argument. `bin/user.php` reads it from the terminal or
+  `YOKED_PASSWORD`.
+- Every write request carries the CSRF token; `App::handle` checks it once, before routing.
+  Handlers never check it themselves.
+- A failed CSRF check returns **403**, not 419: SiteGround's nginx turns unknown status codes
+  into 500.
 
-**`testall.sh` is free, and that is now true rather than aspirational.** `test-claude.php`
-called the API by default and took `--offline` to skip, so every routine sweep paid for six
-requests. Everything costly is opt-in behind `--live`: `test-plans.php`, `test-claude.php`,
-`test-chat.php`, `test-vetoes.php`, `test-skeleton-live.php`.
+**Claude API**
+- Model `claude-opus-5-5`. Use the official PHP SDK, structured outputs for anything code reads,
+  and streaming for long requests. Set `effort` explicitly (its default on this model is medium).
+- Tests use a fake client and never call the API. A live call costs money: ask the owner before
+  running one, and run new prompts on dev first.
+- Log every call (tokens, cost, duration, stop reason) to `ai_calls` once that table exists.
 
-**The browser suite signs in nine times against a 20-per-IP-per-15-minute login limit.** Two
-back-to-back runs exhaust it and everything after fails at the sign-in screen — which looks like
-a catastrophic regression and is not. Wait out the window.
+**Database**
+- Migrations are additive within a release: production migrates before the new code goes live,
+  so the old code must keep working. Drop or rename in a later release.
+- Never edit an applied migration; add a new one. Number them in sequence.
+- Store times in UTC (the connection sets `time_zone='+00:00'`); convert with the user's
+  `timezone` for display.
 
-## Architecture
+**Hosting quirks**
+- nginx caches `.js`, `.css` and other static files for a year, so built assets must have hashed
+  names (Vite does this) and `index.html` must never be cached (`.htaccess` handles it). A future
+  service worker must be served through PHP so its headers can be controlled.
+- Requests time out on shared hosting. Anything slow (Claude generation) returns at once and
+  finishes after the response is sent, or in a cron job; the app polls.
 
-### Request path
+**Code**
+- `declare(strict_types=1)`, `final` classes, typed properties, PHPStan level 8 with no
+  baseline and no ignores. Fix the cause, not the warning.
+- User-facing error messages are plain sentences that say what to do next.
+- Every endpoint gets tests through `TestClient`, which runs requests through `App::handle` with
+  real sessions, cookies and CSRF.
 
-`public_html/.htaccess` → `public_html/api/index.php` → `src/bootstrap.php` (requires every
-lib in dependency order) → `Csrf::verify()` → router dispatch.
-
-CSRF is verified **once in the front controller, before routing**. A per-route check is one
-omission away from a hole, so route handlers never call it — a per-route `Csrf::` call is a bug.
-
-Route files register onto `$router` and **load order is significant**: first match wins, and
-`checkin.php` must precede `training.php` because `PUT checkin/{date}` would otherwise swallow
-`PUT checkin/weekly` with `date="weekly"`.
-
-### The generation pipeline
-
-`Plans::generateWeek()` is the centre of the app. It makes **two** model calls:
-
-1. **Training** — `PlanSchema::training()`, validated by `Safety::validateTraining()`
-2. **Nutrition** — `PlanSchema::nutrition()`, validated by `Safety::validateNutrition()`
-
-They were one call until a short answer on the food half started destroying complete, valid
-training weeks. A failed training half fails the week; a failed nutrition half persists the
-training, marks `generation_meta.nutrition_pending`, and the `nutrition_backfill` cron job
-finishes it. Both calls share the same system prompt so the cached prefix is paid for once —
-which only holds while both build it identically.
-
-Prompt assembly splits deliberately: stable facts go in `systemPrompt()` (the cached prefix),
-volatile ones in `userPrompt()`. **Reading only one when checking whether a rule reaches the
-model has produced false "the rule is missing" reports more than once** — check both.
-
-`Claude::generateValidated()` runs validation inside a retry loop and merges retries via
-`Plans::mergePlans()`. A retry returns *less* than the first attempt, not a corrected whole, so
-replacing rather than merging throws away six good days to fix one meal.
-
-### Safety is a boundary, not a suggestion
-
-`Safety::validatePlan()` runs after generation and rejects. Anything that narrows what the model
-is *offered* — the vocabulary filters, the banned-exercise annotation — is an optimisation that
-saves a wasted generation, never a replacement for the check.
-
-Constraints are per-user rows, never hardcoded rules, and **cannot be changed by conversation**.
-`user_constraints.source` must never gain a `'chat'` member. `veto_promotion` is the only
-automated write path and creates SOFT constraints only. There is no code path from user text to
-plan mutation.
-
-`Safety::promptBlock()` interpolates the raw `subject` and calls `foodTerms()` for allergen
-category expansion — relabelling a subject anywhere Safety reads would silently disable it.
-`ConstraintLabel` is display-only and Safety must never reference it.
-
-### The exercise library
-
-~1000 exercises. The vocabulary sent to the model is filtered on four axes, composed:
-
-- **access** — the union of levels present in the week (`full_gym`, `home_gym`, `bodyweight`,
-  `outdoors`), since access is per-day
-- **home kit** — `training_preferences.home_equipment`; NULL means never asked and stays
-  permissive, `[]` means "I own nothing" and narrows to bodyweight
-- **category** — activities are reportable-only unless there is an outdoors day, mobility never
-  goes (warm-ups are `warmup_detail` prose, not slugs)
-- **level** — a beginner is never shown an expert movement; NULL level is never filtered out
-
-Isolation is capped at six per muscle, ordered by name length so the plain variant survives.
-Compounds are not capped — 58 squats is depth, 50 curls is redundancy.
-
-**Existing exercise rows are canonical.** `logged_exercises` and `prescribed_exercises` reference
-`exercises.id` with `ON DELETE RESTRICT`. New names that mean an existing movement become
-`exercise_aliases` rows, never new exercises, or load history detaches silently.
-
-### Cron
-
-One entry point, jobs in a fixed order, each claimed per `(job, user_id, period)` via a unique
-key on `cron_runs` — claim before work, so two overlapping sweeps cannot both pay for the same
-generation. A job that throws must not take the remaining jobs with it.
-
-Scheduling is the one place that is not UTC: `profiles.timezone` decides when a slot fires,
-because "Saturday 18:00" has to mean Saturday evening where the user lives.
-
-**`bin/cron.php` and every `bin/test-*.php` list their requires explicitly.** Adding a library
-that `Plans::gatherContext()` touches means adding a `require` to ~14 files, or cron dies on an
-undefined class — which a dry run cannot catch.
-
-### Migrations
-
-Idempotent, guarded on `information_schema` with `PREPARE`/`EXECUTE`. Two things that have each
-cost multiple wrong diagnoses:
-
-- **`COMMENT` comes before `AFTER`** in a column definition. The 1064 quotes the comment text
-  and reads like a quoting problem.
-- **No apostrophes in comments** inside a single-quoted `PREPARE` string — one terminates the
-  statement early and the error points at the following line.
-
-Append to an ENUM, never insert into the middle: MySQL stores the ordinal, so inserting
-renumbers every stored row.
-
-MySQL here has **no STRICT mode**. A bad ENUM value inserts as `''` and fails silently on screen
-rather than erroring.
-
-## Testing
-
-PHP suites are the fast, free layer and they run on the server. The browser suite is where the
-client/server contract is actually proven — a clean build proves only that it compiles.
-
-**The browser suite runs against one long-lived page and a shared fixture.** A test that changes
-visible state changes it for everything after it, and a test that mutates a stored setting must
-restore it. Both have caused failures in unrelated assertions that looked like real regressions.
-
-The weekly check-in form **has no close button** — the only other control is "Not this week",
-which skips the check-in permanently and destroys the fixture for every later test.
-
-Three guards a unit test cannot see: no sideways scroll at 360px, one accent per view, and
-**every selected control looks selected**. That last has shipped broken twice, both times a chip
-using `role="radio"`/`aria-checked` against CSS that only styled `aria-pressed`.
-
-Safety properties are usually phrased as absences ("no off switch", "the reason does not leak"),
-and an absence assertion passes trivially against a row that never rendered. Assert presence
-first.
-
-## Verifying model behaviour
-
-Prompt-shape problems — a contradiction, a missing instruction, wrong data reaching the model —
-are findable for free: render the prompt and read it. Do that before spending a generation.
-
-What a rendered prompt cannot tell you is whether the model obeys. That needs a real call, and
-**live runs cost money and are opt-in for that reason** (`--live`). Get explicit approval before
-running one.
-
-When a generation fails, `bin/aicalls.php` distinguishes the two cases: output *descending*
-across retries with headroom under the ceiling is the model returning less by choice, not
-truncation, and `mergePlans` cannot rescue it because attempt 0 was already short.
-
-## Conventions
-
-Comments explain *why*, especially where the obvious implementation is wrong — most of this
-codebase's comments record a decision or a defect, and several exist because the same mistake
-was made twice.
-
-Copy voice: no "fortnight", no em dashes in user-facing strings, don't explain the machinery.
-Jargon gets a `?` tooltip via `Help`. `Tone::clean()` is the enforcement chokepoint, because
-prompt rules about phrasing are ignored often enough to need code behind them.
-
-`src/config.php`, `bin/deploy.env` and `source-projects/` are gitignored and hold live
-credentials.
+**Git**
+- Commit messages say what changed and why. Do not push to `main` or `classic` without the
+  owner's go-ahead; `main` deploys to dev automatically.

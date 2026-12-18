@@ -1,22 +1,28 @@
-# Reference material only — Keto Tracker + Friendspace source, not part of this project.
-# Contains live credentials in friendspace/src/config.php; never commit.
-source-projects/
+# Server-only configuration. Holds the database password and the Anthropic key, and
+# lives on the server one level above public_html. The repository is public.
+/config.php
 
-# Secrets
-src/config.php
-bin/deploy.env
-
-# Dependencies / build output
+# Dependencies
+/vendor/
 node_modules/
-dist/
 
-# Uploads (stored outside the web root in production)
-storage/
+# Build output. The SPA is built in CI and assembled into the deploy package.
+/app/dist/
+/build/
 
-# OS / editor noise
+# Tooling caches
+/.phpunit.cache/
+/.phpstan-cache/
+
+# Uploads, stored outside the web root on the server
+/storage/
+
+# Playwright
+/app/test-results/
+/app/playwright-report/
+
+# OS and editor noise
 .DS_Store
 Thumbs.db
-
-# Screenshots written by the browser suite (app/tests/drive-logging.mjs).
-# Useful for design review, not artifacts to version.
-app/tests/*.png
+.idea/
+.vscode/
