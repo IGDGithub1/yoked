@@ -52,6 +52,26 @@ final class Generator
         return Prompt::generate($brief, $rules, $candidates, Schedule::trainingDays($brief->days, $brief->preferredDays));
     }
 
+    /**
+     * What is wrong with a program written as JSON for these answers, by the same checks a reply
+     * gets. Nothing is saved and nothing is sent: for checking a reply offline.
+     *
+     * @param array<string, mixed> $answers
+     * @return list<string>
+     * @throws TooFewExercises
+     */
+    public function check(array $answers, string $json): array
+    {
+        $brief = Brief::fromAnswers($answers);
+        $candidates = $this->candidates->for($brief);
+        try {
+            $draft = Draft::parse($json);
+        } catch (InvalidDraft $e) {
+            return $e->errors;
+        }
+        return Validator::check($draft, Rules::for($brief, $candidates), $candidates);
+    }
+
     private function generate(int $programId): void
     {
         $program = $this->programs->find($programId);

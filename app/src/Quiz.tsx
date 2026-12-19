@@ -66,10 +66,14 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
     heading.current?.focus();
   }, [index]);
 
-  /** Save the draft if it changed. Null means it was refused and the message is showing. */
-  const commit = async (): Promise<QuizState | null> => {
+  /**
+   * Save the draft if it changed. Null means it was refused and the message is showing.
+   * Going forward, an answer that clashes with an earlier one is sent again even if unchanged,
+   * so the server says what to change.
+   */
+  const commit = async (forward = true): Promise<QuizState | null> => {
     const changes: Record<string, Answer | null> = {};
-    if (!sameAnswer(draft, state.answers[question.id])) {
+    if (!sameAnswer(draft, state.answers[question.id]) || (forward && state.missing.includes(question.id))) {
       changes[question.id] = draft === undefined || draft === '' ? null : draft;
     }
     // Where you train fills in the equipment list on the next screen.
@@ -108,7 +112,9 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
   };
 
   const move = async (to: number) => {
-    const saved = await commit();
+    // Going back is always allowed: an answer refused on the way back is left unsaved, since
+    // the fix may be on an earlier screen.
+    const saved = to < index ? ((await commit(false)) ?? state) : await commit();
     if (saved === null) {
       return;
     }
@@ -118,7 +124,14 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
       onFinished(saved);
     } else {
       const missingAt = questions.findIndex((q) => saved.missing.includes(q.id));
-      show(missingAt, saved, 'This one still needs an answer.');
+      const answeredBefore = questions[missingAt]?.id ?? '';
+      show(
+        missingAt,
+        saved,
+        answeredBefore in saved.answers
+          ? 'This answer no longer fits your other answers. Change it to go on.'
+          : 'This one still needs an answer.',
+      );
     }
   };
 
@@ -334,7 +347,11 @@ function Weekdays({
       </fieldset>
       {typeof daysPerWeek === 'number' && (
         <p className="muted">
-          {value.length === 0 ? 'None picked' : `${value.length} picked`}. You train {daysPerWeek} days a week.
+          {value.length === 0
+            ? `None picked: any day works. You train ${daysPerWeek} days a week.`
+            : value.length < daysPerWeek
+              ? `${value.length} picked. Pick at least ${daysPerWeek}: you train ${daysPerWeek} days a week.`
+              : `${value.length} picked. You train ${daysPerWeek} days a week.`}
         </p>
       )}
     </>

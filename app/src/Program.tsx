@@ -523,43 +523,57 @@ function Active({ program, week: chosen }: { program: Program; week: number | nu
 function SessionList({ program, week, today }: { program: Program; week: ProgramWeek | null; today?: string }) {
   const dates = new Map(week?.days.map((d) => [d.session_id, d.date]) ?? []);
   return (
-    <ul className="sessions">
-      {program.sessions.map((session) => {
-        const date = dates.get(session.id) ?? null;
-        const isToday = date !== null && date === today;
-        return (
-          <li key={session.id}>
-            <a className="session-link" href={`#/session/${session.id}/week/${week?.number ?? 1}`}>
-              <span className="session-day">
-                {date ? (
-                  <>
-                    {parseDate(date).toLocaleDateString(undefined, { weekday: 'short' })}
-                    <span className="session-date">
-                      {parseDate(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-                    </span>
-                  </>
-                ) : (
-                  (DAY_NAMES[session.weekday - 1] ?? '')
-                )}
-              </span>
-              <span className="session-main">
-                <span className="session-name">
-                  <span className="code">{session.code}</span> {session.name}
-                  {isToday && <span className="badge badge--inline">Today</span>}
+    <>
+      <p className="muted small">{weekSummary(program)}</p>
+      <ul className="sessions">
+        {program.sessions.map((session) => {
+          const date = dates.get(session.id) ?? null;
+          const isToday = date !== null && date === today;
+          return (
+            <li key={session.id}>
+              <a className="session-link" href={`#/session/${session.id}/week/${week?.number ?? 1}`}>
+                <span className="session-day">
+                  {date ? (
+                    <>
+                      {parseDate(date).toLocaleDateString(undefined, { weekday: 'short' })}
+                      <span className="session-date">
+                        {parseDate(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                      </span>
+                    </>
+                  ) : (
+                    (DAY_NAMES[session.weekday - 1] ?? '')
+                  )}
                 </span>
-                <span className="muted small">
-                  {session.focus} · about {session.minutes} min
+                <span className="session-main">
+                  <span className="session-name">
+                    {session.kind === 'training' && <span className="code">{session.code}</span>} {session.name}
+                    {session.kind === 'cardio' && <span className="pill pill--inline">Optional</span>}
+                    {isToday && <span className="badge badge--inline">Today</span>}
+                  </span>
+                  <span className="muted small">
+                    {session.focus} · about {session.minutes} min
+                  </span>
                 </span>
-              </span>
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
+}
+
+/** "4 training days, plus 1 optional easy cardio day." */
+function weekSummary(program: Program): string {
+  const training = program.sessions.filter((s) => s.kind === 'training').length;
+  const cardio = program.sessions.length - training;
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  return cardio === 0
+    ? `${count(training, 'training day')}.`
+    : `${count(training, 'training day')}, plus ${count(cardio, 'optional easy cardio day')}.`;
 }
 
 function SessionView({ program, session, week: number }: { program: Program; session: ProgramSession; week: number }) {
@@ -571,6 +585,7 @@ function SessionView({ program, session, week: number }: { program: Program; ses
   const targets = new Map(week.targets.map((t) => [t.slot_id, t]));
   const date = week.days.find((d) => d.session_id === session.id)?.date ?? null;
   const usesEffort = session.slots.some((slot) => targets.get(slot.id)?.rir != null);
+  const cardio = session.kind === 'cardio';
 
   return (
     <main className="page">
@@ -579,7 +594,8 @@ function SessionView({ program, session, week: number }: { program: Program; ses
       </nav>
       <header className="stack">
         <p className="eyebrow">
-          Session {session.code} · {date ? longDate(parseDate(date)) : DAY_NAMES[session.weekday - 1]}
+          {cardio ? 'Easy cardio' : `Session ${session.code}`} ·{' '}
+          {date ? longDate(parseDate(date)) : DAY_NAMES[session.weekday - 1]}
         </p>
         <h1 ref={heading} tabIndex={-1}>
           {session.name}
@@ -589,23 +605,33 @@ function SessionView({ program, session, week: number }: { program: Program; ses
         </p>
       </header>
 
-      <nav className="week-tabs" aria-label="Weeks">
-        {program.weeks.map((w) => (
-          <a
-            key={w.number}
-            href={`#/session/${session.id}/week/${w.number}`}
-            className="week-tab"
-            aria-current={w.number === week.number ? 'page' : undefined}
-          >
-            Week {w.number}
-          </a>
-        ))}
-      </nav>
-      <p className="note">
-        <strong>{week.label}.</strong> {week.note}
-      </p>
-      {usesEffort && (
-        <p className="muted small">“In reserve” is how many more reps you could have done when you stop the set.</p>
+      {cardio ? (
+        // The same every week, and none of the lifting advice applies.
+        <p className="note">
+          <strong>Optional.</strong> An easy session for fitness and recovery on a day off from lifting. Skip it if
+          you need the rest.
+        </p>
+      ) : (
+        <>
+          <nav className="week-tabs" aria-label="Weeks">
+            {program.weeks.map((w) => (
+              <a
+                key={w.number}
+                href={`#/session/${session.id}/week/${w.number}`}
+                className="week-tab"
+                aria-current={w.number === week.number ? 'page' : undefined}
+              >
+                Week {w.number}
+              </a>
+            ))}
+          </nav>
+          <p className="note">
+            <strong>{week.label}.</strong> {week.note}
+          </p>
+          {usesEffort && (
+            <p className="muted small">“3 in the tank” means stop the set when you could still do 3 more good reps.</p>
+          )}
+        </>
       )}
 
       <ol className="slots">
@@ -620,7 +646,7 @@ function SessionView({ program, session, week: number }: { program: Program; ses
 function SlotRow({ slot, sets, rir }: { slot: ProgramSlot; sets: number; rir: number | null }) {
   const details = [
     sets === 1 && slot.target.unit !== 'reps' ? target(slot.target) : `${sets} × ${target(slot.target)}`,
-    rir === null ? null : `${rir} in reserve`,
+    rir === null ? null : `${rir} in the tank`,
     sets > 1 || slot.superset !== null ? `rest ${duration(slot.rest_seconds)}` : null,
   ].filter((part) => part !== null);
 

@@ -125,7 +125,7 @@ final class Programs
                 return array_values($groups);
             }, $draft->sessions);
             $assigned = Schedule::assign($days, $groups);
-            $cardioDays = Schedule::cardioDays(count($draft->cardioSessions), $days);
+            $cardioDays = Schedule::cardioDays(count($draft->cardioSessions), $days, Schedule::available($brief->preferredDays));
 
             /** @var list<array{session: DraftSession, kind: string, weekday: int}> $all */
             $all = [];
@@ -133,7 +133,11 @@ final class Programs
                 $all[] = ['session' => $session, 'kind' => 'training', 'weekday' => $assigned[$i]];
             }
             foreach ($draft->cardioSessions as $i => $session) {
-                $all[] = ['session' => $session, 'kind' => 'cardio', 'weekday' => $cardioDays[$i] ?? 7];
+                // The validator allows no more cardio sessions than there are free days, so
+                // every one has a day. Never put one on a day the person did not pick.
+                if (isset($cardioDays[$i])) {
+                    $all[] = ['session' => $session, 'kind' => 'cardio', 'weekday' => $cardioDays[$i]];
+                }
             }
             usort($all, static fn(array $a, array $b): int => [$a['kind'] === 'cardio', $a['weekday']] <=> [$b['kind'] === 'cardio', $b['weekday']]);
             // Letters in order: training sessions by day, then cardio sessions by day.
@@ -312,7 +316,7 @@ final class Programs
                 'name'    => $session['name'],
                 'focus'   => $session['focus'],
                 'weekday' => $session['weekday'],
-                'minutes' => Estimate::minutes(Estimate::seconds($estimate)),
+                'minutes' => Estimate::minutes(Estimate::seconds($estimate, warmUp: $session['kind'] === 'training')),
                 'slots'   => $slots,
             ];
         }

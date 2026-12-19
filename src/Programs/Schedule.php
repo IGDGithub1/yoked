@@ -9,10 +9,11 @@ use Yoked\Quiz\Weekday;
 /**
  * Which days a program's sessions go on.
  *
- * Training days come from the person's preferred days where they gave any, spread out so as few
- * as possible fall back to back (Sunday to Monday counts). Sessions are then ordered over those
- * days so the same muscle groups are not trained on consecutive days where it can be avoided.
- * Separate cardio sessions go on the days left over.
+ * Nothing goes on a day the person did not pick (no days picked means any day). Training days are
+ * spread out so as few as possible fall back to back (Sunday to Monday counts) and no long run of
+ * days builds up. Sessions are then ordered over those days so the same muscle groups are not
+ * trained on consecutive days where it can be avoided. Separate cardio sessions go on the picked
+ * days left over.
  */
 final class Schedule
 {
@@ -28,7 +29,23 @@ final class Schedule
     ];
 
     /**
+     * ISO day numbers the person can train on: the days they picked, or every day.
+     *
+     * @param list<Weekday> $picked
+     * @return list<int>
+     */
+    public static function available(array $picked): array
+    {
+        $days = array_values(array_unique(array_map(static fn(Weekday $d): int => $d->iso(), $picked)));
+        sort($days);
+        return $days === [] ? range(1, 7) : $days;
+    }
+
+    /**
      * ISO day numbers (1 = Monday) for $count training days.
+     *
+     * The quiz makes sure enough days are picked. Answers saved before it checked may have fewer:
+     * those days are all kept and the rest added, as far from them as they can be.
      *
      * @param list<Weekday> $preferred
      * @return list<int>
@@ -99,14 +116,16 @@ final class Schedule
     }
 
     /**
-     * Days for $count cardio sessions, from the days without training, as far apart as possible.
+     * Days for up to $count cardio sessions, from the available days without training, as far
+     * apart as possible.
      *
      * @param list<int> $training
+     * @param list<int> $available
      * @return list<int>
      */
-    public static function cardioDays(int $count, array $training): array
+    public static function cardioDays(int $count, array $training, array $available): array
     {
-        $free = array_values(array_diff(range(1, 7), $training));
+        $free = array_values(array_diff($available, $training));
         if ($count <= 0 || $free === []) {
             return [];
         }
@@ -124,11 +143,11 @@ final class Schedule
     }
 
     /**
-     * Lower is better: back-to-back pairs, then the smallest gap (larger is better), then the
-     * largest gap (smaller is better).
+     * Lower is better: back-to-back pairs, then the longest run of days in a row, then the
+     * smallest gap (larger is better), then the largest gap (smaller is better).
      *
      * @param list<int> $days
-     * @return array{int, int, int}
+     * @return array{int, int, int, int}
      */
     private static function spread(array $days): array
     {
@@ -138,7 +157,33 @@ final class Schedule
             $gaps[$i] = self::gap($days[$i], $days[($i + 1) % $n]);
         }
         $adjacent = count(array_filter($gaps, static fn(int $g): bool => $g === 1));
-        return [$adjacent, -min($gaps), max($gaps)];
+        return [$adjacent, self::longestRun($days), -min($gaps), max($gaps)];
+    }
+
+    /**
+     * The most days in a row, around the week (Sunday runs into Monday).
+     *
+     * @param list<int> $days
+     */
+    private static function longestRun(array $days): int
+    {
+        if (count($days) >= 7) {
+            return 7;
+        }
+        $on = array_fill_keys($days, true);
+        $longest = 0;
+        foreach ($days as $day) {
+            $previous = $day === 1 ? 7 : $day - 1;
+            if (isset($on[$previous])) {
+                continue; // Not the start of a run.
+            }
+            $length = 0;
+            for ($d = $day; isset($on[$d]) && $length < 7; $d = $d === 7 ? 1 : $d + 1) {
+                $length++;
+            }
+            $longest = max($longest, $length);
+        }
+        return $longest;
     }
 
     /** @param list<int> $days */

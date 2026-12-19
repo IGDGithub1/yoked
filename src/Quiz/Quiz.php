@@ -91,6 +91,13 @@ final class Quiz
                 $id = array_key_exists('favourite_exercises', $input) ? 'favourite_exercises' : 'excluded_exercises';
                 $errors[$id] ??= $overlap;
             }
+            // Refused only on the question that clashes. An earlier answer that makes a later one
+            // clash is saved, and missing() sends the person back to the later one.
+            foreach (self::conflicts($answers) as $id => $message) {
+                if (array_key_exists($id, $input)) {
+                    $errors[$id] ??= $message;
+                }
+            }
             if ($errors !== []) {
                 throw new InvalidAnswers($errors);
             }
@@ -109,20 +116,48 @@ final class Quiz
     }
 
     /**
-     * Required questions without an answer, in question order.
+     * Questions to answer before a program can be made, in question order: required ones without
+     * an answer, and any whose answer clashes with an earlier one.
      *
      * @param array<string, mixed> $answers
      * @return list<string>
      */
     public static function missing(array $answers): array
     {
+        $conflicts = self::conflicts($answers);
         $missing = [];
         foreach (Questions::all() as $question) {
-            if ($question->required && !array_key_exists($question->id, $answers)) {
+            if (($question->required && !array_key_exists($question->id, $answers)) || isset($conflicts[$question->id])) {
                 $missing[] = $question->id;
             }
         }
         return $missing;
+    }
+
+    /**
+     * Answers that contradict an earlier answer: the question to change => what to do.
+     *
+     * - The days someone can train must be at least the days they train (or none, meaning any).
+     * - Easy cardio sessions need a free day: one they can train on without a training session.
+     *
+     * @param array<string, mixed> $answers
+     * @return array<string, string>
+     */
+    public static function conflicts(array $answers): array
+    {
+        $days = $answers['days_per_week'] ?? null;
+        $picked = $answers['preferred_days'] ?? [];
+        if (!is_int($days) || !is_array($picked)) {
+            return [];
+        }
+        if ($picked !== [] && count($picked) < $days) {
+            return ['preferred_days' => "Pick at least {$days} days, since you train {$days} days a week, or pick none if any day works."];
+        }
+        $available = $picked === [] ? 7 : count($picked);
+        if (($answers['cardio'] ?? null) === Cardio::Sessions->value && $available <= $days) {
+            return ['cardio' => 'Easy sessions need a free day, and you train on every day you picked. Choose another option, or go back and pick another day.'];
+        }
+        return [];
     }
 
     /**

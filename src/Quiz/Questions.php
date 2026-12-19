@@ -154,8 +154,8 @@ final class Questions
             new Question(
                 'preferred_days',
                 QuestionType::Weekdays,
-                'Which days work best?',
-                'Your sessions go on these days where they can. Skip this if any day works.',
+                'Which days can you train?',
+                'Nothing goes on any other day, so pick at least as many as you train. Skip this if any day works.',
                 false,
                 Question::optionsFrom(Weekday::cases()),
             ),
@@ -221,8 +221,8 @@ final class Questions
             new Question(
                 'cardio',
                 QuestionType::Single,
-                'How much cardio do you want in the plan?',
-                'Adds cardio at the end of sessions, or as sessions of its own.',
+                'Do you want cardio too?',
+                'A finish fits inside your session time. Easy sessions are optional, and go only on days you can train but are not lifting.',
                 true,
                 Question::optionsFrom(Cardio::cases()),
             ),

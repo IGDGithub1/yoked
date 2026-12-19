@@ -7,7 +7,7 @@ namespace Yoked\Programs;
 /**
  * How long a session takes, by a fixed formula the program checks and the app shows.
  *
- * Warm-up, then for each exercise: setting up, its sets, and the rest between them. Exercises in
+ * Warm-up (training sessions only: easy cardio is its own warm-up), then for each exercise: setting up, its sets, and the rest between them. Exercises in
  * a superset are done back to back, so the group rests once between rounds: (the most sets in
  * the group - 1) x (the longest rest in the group).
  */
@@ -16,9 +16,9 @@ final class Estimate
     /**
      * @param list<array{sets: int, unit: Unit, max: int, rest: int, superset: string|null}> $slots
      */
-    public static function seconds(array $slots): int
+    public static function seconds(array $slots, bool $warmUp = true): int
     {
-        $total = Rules::WARM_UP_SECONDS;
+        $total = $warmUp ? Rules::WARM_UP_SECONDS : 0;
         /** @var array<string, array{sets: int, rest: int}> $groups */
         $groups = [];
         foreach ($slots as $slot) {

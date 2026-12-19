@@ -32,6 +32,17 @@ final readonly class Candidate
         return $this->category === 'cardio';
     }
 
+    /** A multi-joint lift: a squat, hinge, lunge, push or pull. */
+    public function isCompound(): bool
+    {
+        return in_array($this->pattern, ['squat', 'hinge', 'lunge', 'horizontal_push', 'horizontal_pull', 'vertical_push', 'vertical_pull'], true);
+    }
+
+    public function isIsolation(): bool
+    {
+        return $this->pattern === 'isolation';
+    }
+
     /** What a set's target counts: reps, seconds held or worked, or metres carried. */
     public function unit(): Unit
     {

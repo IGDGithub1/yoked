@@ -41,6 +41,17 @@ final class ProgramRulesTest extends TestCase
         self::assertSame([], $this->errors(F::program()));
     }
 
+    public function testAReplyCanBeCheckedOfflineWithoutCallingClaude(): void
+    {
+        $generator = $this->app->generator();
+        self::assertSame([], $generator->check(F::answers(), (string) json_encode(F::program())));
+        $broken = F::program();
+        array_pop($broken['sessions']);
+        self::assertNotSame([], $generator->check(F::answers(), (string) json_encode($broken)));
+        self::assertSame(['The reply was not a JSON object.'], $generator->check(F::answers(), 'not json'));
+        self::assertSame([], $this->claude->requests);
+    }
+
     /**
      * One broken rule each, and a phrase the error must contain.
      *
@@ -71,6 +82,21 @@ final class ProgramRulesTest extends TestCase
         yield 'reps without effort' => [$slot(0, 0, ['rir' => null]), 'give rir'];
         yield 'effort too high' => [$slot(0, 0, ['rir' => 5]), 'rir is 5'];
         yield 'a superset of one' => [$slot(0, 4, ['superset' => 'B']), 'superset B has 1 exercise'];
+        yield 'a raise before the press' => [static function (array $p, array $a): array {
+            // Lateral raises moved ahead of the bench press, which also works the shoulders.
+            $raise = $p['sessions'][0]['exercises'][4];
+            array_splice($p['sessions'][0]['exercises'], 4, 1);
+            array_splice($p['sessions'][0]['exercises'], 1, 0, [$raise]);
+            return [$p, $a];
+        }, 'Dumbbell Lateral Raise comes before Barbell Bench Press, which also works the shoulders'];
+        yield 'curls before the pulldown' => [static function (array $p, array $a): array {
+            $curl = $p['sessions'][1]['exercises'][4];
+            $curl['superset'] = null;
+            $p['sessions'][1]['exercises'][5]['superset'] = null;
+            array_splice($p['sessions'][1]['exercises'], 4, 1);
+            array_unshift($p['sessions'][1]['exercises'], $curl);
+            return [$p, $a];
+        }, 'Put the bigger exercise first'];
         yield 'a superset split up' => [static function (array $p, array $a): array {
             $p['sessions'][0]['exercises'][0]['superset'] = 'B';
             $p['sessions'][0]['exercises'][2]['superset'] = 'B';
@@ -189,6 +215,10 @@ final class ProgramRulesTest extends TestCase
         self::assertSame([0, 0], $advanced->cardioSessions());
         self::assertSame([1, 2], $this->rules(F::answers(['cardio' => 'sessions']))->cardioSessions());
         self::assertSame([1, 1], $this->rules(F::answers(['cardio' => 'sessions', 'days_per_week' => 6]))->cardioSessions());
+        // No more than the free days among those picked.
+        $weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'];
+        self::assertSame([1, 1], $this->rules(F::answers(['cardio' => 'sessions', 'days_per_week' => 4, 'preferred_days' => $weekdays]))->cardioSessions());
+        self::assertSame([0, 0], $this->rules(F::answers(['cardio' => 'sessions', 'days_per_week' => 5, 'preferred_days' => $weekdays]))->cardioSessions());
     }
 
     public function testAGroupNothingCanTrainHasNoLowerLimit(): void
@@ -243,6 +273,8 @@ final class ProgramRulesTest extends TestCase
         self::assertSame(300 + (90 + 3 * 45) + (90 + 2 * 45) + 2 * 90, Estimate::seconds([$slot(3, 60, 'A'), $slot(2, 90, 'A')]));
         // Holds work for their longest time.
         self::assertSame(300 + 90 + 2 * 45 + 60, Estimate::seconds([['sets' => 2, 'unit' => Unit::Seconds, 'max' => 45, 'rest' => 60, 'superset' => null]]));
+        // A cardio session has no warm-up: it is one.
+        self::assertSame(90 + 1200, Estimate::seconds([['sets' => 1, 'unit' => Unit::Seconds, 'max' => 1200, 'rest' => 30, 'superset' => null]], warmUp: false));
         self::assertSame(45, Estimate::minutes(43 * 60));
     }
 
@@ -257,6 +289,8 @@ final class ProgramRulesTest extends TestCase
         self::assertSame([1, 2, 5], Schedule::trainingDays(3, [Weekday::Mon, Weekday::Tue]));
         // Sunday to Monday counts as back to back.
         self::assertSame([3, 7], Schedule::trainingDays(2, [Weekday::Sun, Weekday::Mon, Weekday::Wed]));
+        // Four of Monday to Friday: two pairs either way, but never three days in a row.
+        self::assertSame([1, 2, 4, 5], Schedule::trainingDays(4, [Weekday::Mon, Weekday::Tue, Weekday::Wed, Weekday::Thu, Weekday::Fri]));
     }
 
     public function testSessionsTrainingTheSameMusclesAvoidConsecutiveDays(): void
@@ -268,8 +302,11 @@ final class ProgramRulesTest extends TestCase
         // Nothing to gain: the written order is kept.
         self::assertSame([1, 3, 5], Schedule::assign([1, 3, 5], [['chest'], ['chest'], ['chest']]));
         // Cardio goes on free days, apart from each other and from training.
-        self::assertSame([3, 7], Schedule::cardioDays(2, [1, 2, 4, 5, 6]));
-        self::assertSame([], Schedule::cardioDays(0, [1, 3, 5]));
+        self::assertSame([3, 7], Schedule::cardioDays(2, [1, 2, 4, 5, 6], range(1, 7)));
+        self::assertSame([], Schedule::cardioDays(0, [1, 3, 5], range(1, 7)));
+        // Only on days the person picked: Monday to Friday, training Mon, Tue, Thu, Fri.
+        self::assertSame([3], Schedule::cardioDays(2, [1, 2, 4, 5], [1, 2, 3, 4, 5]));
+        self::assertSame([], Schedule::cardioDays(1, [1, 2, 4, 5], [1, 2, 4, 5]));
     }
 
     public function testWeeksEaseEffortAndLightenTheLastWeek(): void

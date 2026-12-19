@@ -60,6 +60,8 @@ final readonly class Rules
         public int $minutes,
         public array $volume,
         public Cardio $cardio,
+        /** Days the person can train on that have no training session. */
+        public int $freeDays = 7,
     ) {
     }
 
@@ -95,7 +97,8 @@ final readonly class Rules
                 'max' => $high + (isset($focus[$group->value]) ? self::FOCUS_EXTRA : 0),
             ];
         }
-        return new self($brief->days, $brief->minutes, $volume, $brief->cardio);
+        $freeDays = max(0, count(Schedule::available($brief->preferredDays)) - $brief->days);
+        return new self($brief->days, $brief->minutes, $volume, $brief->cardio, $freeDays);
     }
 
     /** The longest a session's estimate may be. */
@@ -104,13 +107,18 @@ final readonly class Rules
         return (int) floor($this->minutes * 60 * self::TIME_ALLOWANCE);
     }
 
-    /** @return array{int, int} the fewest and most separate cardio sessions */
+    /**
+     * The fewest and most separate cardio sessions: one or two, on the free days, when they were
+     * asked for. The quiz makes sure there is a free day then.
+     *
+     * @return array{int, int}
+     */
     public function cardioSessions(): array
     {
-        if ($this->cardio !== Cardio::Sessions) {
+        if ($this->cardio !== Cardio::Sessions || $this->freeDays === 0) {
             return [0, 0];
         }
-        return [1, min(self::MAX_CARDIO_SESSIONS, 7 - $this->sessions)];
+        return [1, min(self::MAX_CARDIO_SESSIONS, $this->freeDays)];
     }
 
     public static function experienceBand(Experience $experience): string

@@ -135,6 +135,21 @@ final class ProgramTest extends TestCase
         self::assertNull($sessions[1]['slots'][0]['rir']);
     }
 
+    public function testCardioSessionsGoOnlyOnDaysThePersonPicked(): void
+    {
+        $browser = $this->ready(['cardio' => 'sessions', 'preferred_days' => ['mon', 'tue', 'wed', 'thu', 'fri']]);
+        $program = F::program();
+        $ride = F::session('Easy ride', 'Steady cardio', [F::slot('upright-bike', 1, 1200, 1800, null, 30)]);
+        $program['cardio_sessions'] = [$ride, $ride];
+        $this->claude->queue(FakeClaude::json($program));
+        $browser->post('programs');
+
+        $sessions = $this->data($browser->get('programs/current'))['program']['sessions'];
+        // Training Mon, Wed, Fri; the two rides on the picked days left, never the weekend.
+        self::assertSame([1, 2, 3, 4, 5], array_column($sessions, 'weekday'));
+        self::assertSame(['training', 'cardio', 'training', 'cardio', 'training'], array_column($sessions, 'kind'));
+    }
+
     public function testABrokenProgramGetsOneRepairRound(): void
     {
         $browser = $this->ready();

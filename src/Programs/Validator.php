@@ -27,7 +27,9 @@ final class Validator
         [$minCardio, $maxCardio] = $rules->cardioSessions();
         $cardioCount = count($draft->cardioSessions);
         if ($maxCardio === 0 && $cardioCount > 0) {
-            $errors[] = 'cardio_sessions must be empty: separate cardio sessions were not asked for.';
+            $errors[] = $rules->cardio === Cardio::Sessions
+                ? 'cardio_sessions must be empty: there is no free day for them.'
+                : 'cardio_sessions must be empty: separate cardio sessions were not asked for.';
         } elseif ($cardioCount < $minCardio || $cardioCount > $maxCardio) {
             $errors[] = $minCardio === $maxCardio
                 ? "Write exactly {$minCardio} cardio session in cardio_sessions; there are {$cardioCount}."
@@ -114,6 +116,50 @@ final class Validator
     }
 
     /**
+     * Big before small: an isolation exercise never comes before a compound lift that works the
+     * same group, as its main or a secondary muscle. A tired small muscle would let the big lift
+     * down: curls before rows, lateral raises before a press, leg extensions before squats.
+     *
+     * @param array<string, Candidate> $candidates
+     * @param list<string> $errors
+     */
+    private static function order(DraftSession $session, string $where, array $candidates, array &$errors): void
+    {
+        /** @var array<string, string> $isolated group => the first isolation exercise for it so far */
+        $isolated = [];
+        foreach ($session->slots as $slot) {
+            $candidate = $candidates[$slot->exercise] ?? null;
+            if ($candidate === null) {
+                continue;
+            }
+            if ($candidate->isCompound()) {
+                $groups = $candidate->secondaryGroups();
+                $primary = $candidate->primaryGroup();
+                if ($primary !== null) {
+                    array_unshift($groups, $primary);
+                }
+                foreach ($groups as $group) {
+                    if (isset($isolated[$group->value])) {
+                        $errors[] = sprintf(
+                            '%s: %s comes before %s, which also works the %s. Put the bigger exercise first.',
+                            $where,
+                            $isolated[$group->value],
+                            $candidate->name,
+                            $group->label(),
+                        );
+                        break;
+                    }
+                }
+            } elseif ($candidate->isIsolation()) {
+                $group = $candidate->primaryGroup();
+                if ($group !== null) {
+                    $isolated[$group->value] ??= $candidate->name;
+                }
+            }
+        }
+    }
+
+    /**
      * @param array<string, Candidate> $candidates
      * @param list<string> $errors
      */
@@ -167,8 +213,9 @@ final class Validator
         }
 
         self::supersets($session, $where, $errors);
+        self::order($session, $where, $candidates, $errors);
 
-        $seconds = Estimate::seconds($estimate);
+        $seconds = Estimate::seconds($estimate, warmUp: !$cardioSession);
         if ($seconds > $rules->secondsLimit()) {
             $errors[] = sprintf(
                 '%s is estimated at %d minutes; the limit is %d. Use fewer exercises or sets, or shorter rest.',

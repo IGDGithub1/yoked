@@ -256,6 +256,52 @@ final class QuizTest extends TestCase
         self::assertSame(200, $moved->status, $moved->body);
     }
 
+    public function testTheDaysPickedMustCoverTheDaysTrained(): void
+    {
+        $b = $this->signedIn();
+        $b->put('quiz', ['answers' => ['days_per_week' => 4]]);
+
+        $r = $b->put('quiz', ['answers' => ['preferred_days' => ['mon', 'tue', 'wed']]]);
+        self::assertSame(400, $r->status);
+        self::assertSame(
+            ['preferred_days' => 'Pick at least 4 days, since you train 4 days a week, or pick none if any day works.'],
+            self::data($r)['fields'],
+        );
+        self::assertSame(200, $b->put('quiz', ['answers' => ['preferred_days' => ['mon', 'tue', 'wed', 'fri']]])->status);
+
+        // Training more days later is saved, and the days question is asked again.
+        $more = $b->put('quiz', ['answers' => ['days_per_week' => 5]]);
+        self::assertSame(200, $more->status, $more->body);
+        self::assertContains('preferred_days', self::data($more)['missing']);
+        // Picking none means any day works.
+        $none = $b->put('quiz', ['answers' => ['preferred_days' => null]]);
+        self::assertNotContains('preferred_days', self::data($none)['missing']);
+    }
+
+    public function testEasyCardioSessionsNeedAFreeDay(): void
+    {
+        $b = $this->signedIn();
+        $b->put('quiz', ['answers' => self::COMPLETE]);
+
+        // Four days picked, four trained: no day left for them.
+        $r = $b->put('quiz', ['answers' => ['cardio' => 'sessions']]);
+        self::assertSame(400, $r->status);
+        self::assertSame(
+            ['cardio' => 'Easy sessions need a free day, and you train on every day you picked. Choose another option, or go back and pick another day.'],
+            self::data($r)['fields'],
+        );
+
+        $fifth = $b->put('quiz', ['answers' => ['preferred_days' => ['mon', 'tue', 'wed', 'thu', 'fri'], 'cardio' => 'sessions']]);
+        self::assertSame(200, $fifth->status, $fifth->body);
+        self::assertTrue(self::data($fifth)['complete']);
+
+        // Taking the free day away again sends the person back to the cardio question.
+        $fewer = $b->put('quiz', ['answers' => ['preferred_days' => ['mon', 'tue', 'thu', 'fri']]]);
+        self::assertSame(200, $fewer->status, $fewer->body);
+        self::assertSame(['cardio'], self::data($fewer)['missing']);
+        self::assertFalse(self::data($fewer)['complete']);
+    }
+
     public function testSavedAnswersThatNoLongerFitAreDroppedWhenRead(): void
     {
         $b = $this->signedIn();

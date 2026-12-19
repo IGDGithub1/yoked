@@ -13,9 +13,9 @@ enum Cardio: string implements Choice
     public function label(): string
     {
         return match ($this) {
-            self::None     => 'None',
-            self::Finisher => 'A short finisher',
-            self::Sessions => 'Separate sessions',
+            self::None     => 'No cardio',
+            self::Finisher => 'A short finish at the end of some sessions',
+            self::Sessions => 'Easy sessions on my free days',
         };
     }
 }
