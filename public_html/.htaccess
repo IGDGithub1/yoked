@@ -4,8 +4,10 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # The API goes to the PHP front controller.
+    # The API goes to the PHP front controller, and so does the service worker: through PHP its
+    # headers say never to cache it (see below). No .js on its name, so nginx never takes it.
     RewriteRule ^api(/.*)?$ api/index.php [L,QSA]
+    RewriteRule ^sw$ api/index.php [L,QSA]
 
     # Anything that is not a real file is a client-side route: serve the app shell.
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -18,8 +20,8 @@ Options -Indexes
 # The host's nginx serves common static types (.js, .css, images, fonts) straight from disk with
 # its own one-year cache, and Apache never sees those requests. That is fine for the build's
 # content-hashed files. It is why index.html must stay uncached (nginx passes .html through, so
-# the rule below does apply), and why a service worker, when there is one, has to be served
-# through PHP: a /sw.js cached for a year could never be replaced.
+# the rule below does apply), and why the service worker is served through PHP, at /sw: one
+# cached for a year could never be replaced.
 <IfModule mod_headers.c>
     <FilesMatch "\.(js|css|woff2?|png|jpg|jpeg|gif|webp|svg|ico)$">
         Header set Cache-Control "public, max-age=31536000, immutable"

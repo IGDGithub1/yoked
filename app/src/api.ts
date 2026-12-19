@@ -4,7 +4,13 @@
  * Every write carries the CSRF token the server last handed out. If the server says the
  * token is stale (a 403 with `csrf_failed`), the client fetches a fresh one and retries the
  * request once, so a phone that slept overnight does not surface a confusing error.
+ *
+ * Every good answer to a GET is kept on the phone (storage.ts). With no signal, a GET answers
+ * with that copy instead, so the app opens and the gym works; `savedAt()` tells the two apart.
+ * Copies belong to the account signed in when they were fetched, and signing out forgets them.
  */
+
+import { forget, get, write } from './storage';
 
 export type User = {
   id: number;
@@ -40,7 +46,36 @@ export class ApiError extends Error {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
+/** A weak signal is no signal: after this long a GET answers from the phone's copy. */
+const GET_TIMEOUT_MS = 8_000;
+/** Sending the gym's changes again is harmless, so a slow send is given up and retried later. */
+const SYNC_TIMEOUT_MS = 20_000;
+const OFFLINE = 'Could not reach the server. Check your connection and try again.';
+
 let csrfToken: string | null = null;
+/** The account signed in, as the server last said. Copies on the phone are kept per account. */
+let account: number | null = null;
+/** Answers that came from the phone's copy, with when that copy was fetched. */
+const copies = new WeakMap<object, number>();
+
+type Copy = { key: string; value: Record<string, unknown>; at: number };
+
+function copyKey(path: string): string | null {
+  if (path === 'session') {
+    return 'session';
+  }
+  return account === null ? null : `u${account}:${path}`;
+}
+
+/** When `data` is the phone's copy rather than a fresh answer: when the copy was fetched (ms). */
+export function savedAt(data: object): number | null {
+  return copies.get(data) ?? null;
+}
+
+/** The account the app is signed in to, as far as the phone knows. */
+export function signedInAccount(): number | null {
+  return account;
+}
 
 async function send<T>(method: Method, path: string, body?: unknown, retried = false): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
@@ -50,25 +85,41 @@ async function send<T>(method: Method, path: string, body?: unknown, retried = f
   if (method !== 'GET' && csrfToken !== null) {
     headers['X-CSRF-Token'] = csrfToken;
   }
+  const key = method === 'GET' ? copyKey(path) : null;
 
+  const limit = method === 'GET' ? GET_TIMEOUT_MS : path === 'sync' ? SYNC_TIMEOUT_MS : 0;
+  const controller = new AbortController();
+  const timer = limit > 0 ? window.setTimeout(() => controller.abort(), limit) : 0;
   let response: Response;
+  let data: Record<string, unknown>;
   try {
     response = await fetch(`/api/${path}`, {
       method,
       headers,
       credentials: 'same-origin',
+      signal: controller.signal,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    data = await readJson(response);
   } catch {
-    throw new ApiError(0, 'Could not reach the server. Check your connection and try again.', {});
+    const copy = key === null ? undefined : await get<Copy>('cache', key);
+    if (copy !== undefined) {
+      copies.set(copy.value, copy.at);
+      return copy.value as T;
+    }
+    throw new ApiError(0, OFFLINE, {});
+  } finally {
+    window.clearTimeout(timer);
   }
 
-  const data = await readJson(response);
   if (typeof data.csrf === 'string') {
     csrfToken = data.csrf;
   }
 
   if (response.ok) {
+    if (key !== null) {
+      void write({ store: 'cache', put: [{ key, value: key === 'session' ? { ...data, csrf: '' } : data, at: Date.now() }] });
+    }
     return data as T;
   }
   if (response.status === 403 && data.csrf_failed === true && !retried) {
@@ -92,26 +143,48 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
   }
 }
 
-export function getSession(): Promise<SessionState> {
-  return send<SessionState>('GET', 'session');
+/** Note who is signed in, and keep that on the phone for opening with no signal. */
+function keep(state: SessionState): SessionState {
+  account = state.user?.id ?? null;
+  void write({ store: 'cache', put: [{ key: 'session', value: { ...state, csrf: '' }, at: Date.now() }] });
+  return state;
 }
 
-export function signIn(email: string, password: string, remember: boolean): Promise<SessionState> {
-  return send<SessionState>('POST', 'session', { email, password, remember });
+export async function getSession(): Promise<SessionState> {
+  const state = await send<SessionState>('GET', 'session');
+  account = state.user?.id ?? null;
+  return state;
 }
 
-export function signOut(): Promise<SessionState> {
-  return send<SessionState>('DELETE', 'session');
+export async function signIn(email: string, password: string, remember: boolean): Promise<SessionState> {
+  return keep(await send<SessionState>('POST', 'session', { email, password, remember }));
+}
+
+/**
+ * Sign out, and forget this account's copies on the phone, whether or not the server could be
+ * reached. Changes the gym has not sent yet are kept: they wait for the next sign-in to the same
+ * account.
+ */
+export async function signOut(): Promise<void> {
+  const leaving = account;
+  try {
+    await send<SessionState>('DELETE', 'session');
+  } finally {
+    keep({ user: null, csrf: '' });
+    if (leaving !== null) {
+      await forget(`u${leaving}:`);
+    }
+  }
 }
 
 /** Dev only: make or reset the demo account at a stage, and switch to it. */
-export function openDemo(stage: DemoStage): Promise<SessionState> {
-  return send<SessionState>('POST', 'qa/demo', { stage });
+export async function openDemo(stage: DemoStage): Promise<SessionState> {
+  return keep(await send<SessionState>('POST', 'qa/demo', { stage }));
 }
 
 /** Dev only: back to the account the demo was opened from. */
-export function leaveDemo(): Promise<SessionState> {
-  return send<SessionState>('POST', 'qa/leave');
+export async function leaveDemo(): Promise<SessionState> {
+  return keep(await send<SessionState>('POST', 'qa/leave'));
 }
 
 export function updateAccount(changes: { timezone: string }): Promise<{ user: User }> {
@@ -415,8 +488,12 @@ export function getGym(): Promise<Gym> {
   return send<Gym>('GET', 'gym');
 }
 
-export function sync(changes: Change[]): Promise<{ results: ChangeResult[] }> {
-  return send<{ results: ChangeResult[] }>('POST', 'sync', { changes });
+/**
+ * Send changes made on this phone by `owner`. The server refuses them (409) if someone else is
+ * signed in, so they are never saved to another account.
+ */
+export function sync(changes: Change[], owner: number): Promise<{ results: ChangeResult[] }> {
+  return send<{ results: ChangeResult[] }>('POST', 'sync', { changes, account: owner });
 }
 
 export function getWorkout(id: string): Promise<{ workout: Workout }> {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { getWorkout, type Gym, type LoggedSet, type Program, type SetValues, type Workout } from '../api';
+import { getWorkout, type Gym, type LastTime, type LoggedSet, type Program, type SetValues, type Workout } from '../api';
 import { message, parseDate } from '../lib';
 import { SetFields, Timer } from './Fields';
 import { RestStrip, unlockSound, useWakeLock, type Rest } from './Rest';
@@ -22,8 +22,9 @@ import {
   targetText,
   type PlanItem,
 } from './rules';
-import { adopt, editSet, finish, logSet, removeSet, useGym } from './store';
+import { adopt, editSet, finish, lastTime, logSet, removeSet, setsOnPhone, useGym } from './store';
 import { BestBadge, Tick } from './marks';
+import { HomeScreenHint, SaveStatus } from './SaveStatus';
 import { minutes } from './Today';
 
 /**
@@ -36,8 +37,10 @@ export function WorkoutRoute({ id, fresh, program }: { id: string; fresh: boolea
   const workout = state.workouts[id];
   const [error, setError] = useState<string | null>(null);
   const known = workout !== undefined;
+  // Wait for what the phone kept: an open workout is there, with no signal too.
+  const ready = state.ready;
   useEffect(() => {
-    if (known) {
+    if (known || !ready) {
       return;
     }
     let live = true;
@@ -47,7 +50,7 @@ export function WorkoutRoute({ id, fresh, program }: { id: string; fresh: boolea
     return () => {
       live = false;
     };
-  }, [id, known]);
+  }, [id, known, ready]);
 
   if (error !== null && !workout) {
     return (
@@ -107,10 +110,17 @@ function useUi(id: string): [Ui, (part: Partial<Ui>) => void] {
 
 type Sheet = { kind: 'none' } | { kind: 'list' } | { kind: 'cues'; slug: string } | { kind: 'finish'; left: number } | { kind: 'edit'; set: LoggedSet };
 
-/** Earlier sets of an exercise, for "best yet": the server's bests, and this workout's sets. */
+/**
+ * Earlier sets of an exercise, for "best yet": the server's bests, this phone's other workouts
+ * (some may not have reached the server), and this workout's sets.
+ */
 function earlier(gym: Gym, workout: Workout, items: PlanItem[], slug: string, except?: string): SetValues[] {
   const slots = new Set(items.filter((i) => i.slot.exercise.slug === slug).map((i) => i.slot.id));
-  return [...(gym.bests[slug] ?? []), ...workout.sets.filter((s) => slots.has(s.slot_id) && s.id !== except)];
+  return [
+    ...(gym.bests[slug] ?? []),
+    ...setsOnPhone(gym, slug, workout.id),
+    ...workout.sets.filter((s) => slots.has(s.slot_id) && s.id !== except),
+  ];
 }
 
 function GymScreen({ workout, items, gym }: { workout: Workout; items: PlanItem[]; gym: Gym }) {
@@ -124,7 +134,7 @@ function GymScreen({ workout, items, gym }: { workout: Workout; items: PlanItem[
   const item = items.find((i) => i.slot.id === currentId);
   const index = item ? items.indexOf(item) : -1;
   const left = items.reduce((n, i) => n + (ui.skipped.has(i.slot.id) ? 0 : Math.max(0, i.sets - (done.get(i.slot.id) ?? 0))), 0);
-  const refused = state.refused.filter((r) => r.change.id === workout.id || ('workout' in r.change && r.change.workout === workout.id));
+  const refused = state.refused.filter((r) => r.workout === workout.id);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -204,6 +214,8 @@ function GymScreen({ workout, items, gym }: { workout: Workout; items: PlanItem[
           A change was not saved: {refused[refused.length - 1]!.error}
         </p>
       )}
+      <SaveStatus />
+      <HomeScreenHint />
 
       {!item ? (
         <section className="card stack">
@@ -311,7 +323,7 @@ function Current({
   const [adding, setAdding] = useState(false);
   const logged = workout.sets.filter((s) => s.slot_id === item.slot.id).sort((a, b) => a.set - b.set);
   const number = logged.reduce((m, s) => Math.max(m, s.set), 0) + 1;
-  const last = gym.last[String(item.slot.id)];
+  const last = lastTime(gym, workout.id, item.slot.id);
   if (!exercise) {
     return <p className="alert">This exercise could not be found. Go back and open the workout again.</p>;
   }
@@ -382,6 +394,7 @@ function Current({
             item={item}
             number={number}
             logged={logged}
+            last={last}
             gym={gym}
             timed={timed}
             askRir={askRir}
@@ -403,6 +416,7 @@ function NextSet({
   item,
   number,
   logged,
+  last,
   gym,
   timed,
   askRir,
@@ -414,6 +428,7 @@ function NextSet({
   item: PlanItem;
   number: number;
   logged: LoggedSet[];
+  last: LastTime | undefined;
   gym: Gym;
   timed: boolean;
   askRir: boolean;
@@ -421,7 +436,7 @@ function NextSet({
   onLog: (values: SetValues) => void;
 }) {
   const [values, setValues] = useState<SetValues>(() =>
-    prefill({ kind, units: gym.units, setNumber: number, earlier: logged, last: gym.last[String(item.slot.id)], target: item.target, rir: item.rir, askRir }),
+    prefill({ kind, units: gym.units, setNumber: number, earlier: logged, last, target: item.target, rir: item.rir, askRir }),
   );
   const [error, setError] = useState<string | null>(null);
   const needsWeight = asks(kind).weight && values.weight === null;

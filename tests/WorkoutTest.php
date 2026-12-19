@@ -282,6 +282,19 @@ final class WorkoutTest extends TestCase
         self::assertSame(404, $other->get("workouts/{$workout}")->status);
         self::assertSame('60.00', $this->db->value('SELECT weight FROM workout_sets'));
         self::assertSame('open', $this->db->value('SELECT status FROM workouts'));
+
+        // A phone says whose changes it is sending: changes made by Sam, sent while Alex is
+        // signed in on that phone, are turned away whole and wait for Sam.
+        $sam = (int) $this->db->value("SELECT id FROM users WHERE email = 'sam@example.com'");
+        $alex = (int) $this->db->value("SELECT id FROM users WHERE email = 'alex@example.com'");
+        $wrong = $other->post('sync', ['account' => $sam, 'changes' => [$this->start(self::uuid(), 0)]]);
+        self::assertSame(409, $wrong->status);
+        self::assertSame(
+            ['These changes were made by another account. Sign in to that account to send them.', true],
+            [$this->data($wrong)['error'], $this->data($wrong)['other_account']],
+        );
+        self::assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM workouts'));
+        self::assertSame(200, $other->post('sync', ['account' => $alex, 'changes' => []])->status);
     }
 
     public function testTheBonusSessionBelongsToItsOneWeek(): void

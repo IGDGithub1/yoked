@@ -1727,3 +1727,20 @@ header h1:focus {
   border-style: dashed;
   border-color: var(--muted);
 }
+
+/* Saving: quiet while it works (docs/specs/02-gym-mode.md, "Never losing a set"). */
+.save-status {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.save-status--act {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.signing-out {
+  display: grid;
+  gap: 0.625rem;
+}

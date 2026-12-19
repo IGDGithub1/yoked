@@ -39,6 +39,7 @@ import { load as loadGym, start as startWorkout, dayWorkout, useGym } from './gy
 import { programDay, Today } from './gym/Today';
 import { WorkoutRoute } from './gym/Workout';
 import { QaPreview } from './QaPreview';
+import { SaveStatus, waitingWords } from './gym/SaveStatus';
 
 /**
  * Everything about the program once the quiz is done: making it, the draft, and the week,
@@ -199,6 +200,10 @@ function Home({
   const { program, failure } = current;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { queue } = useGym();
+  const [leaving, setLeaving] = useState(false);
+  // Changes not sent yet are kept, but signing out should not be how anyone finds that out.
+  const signOut = () => (queue.length > 0 ? setLeaving(true) : onSignOut());
 
   const make = async () => {
     setBusy(true);
@@ -240,10 +245,25 @@ function Home({
           <p className="eyebrow">Your program</p>
           <h1>Hi, {user.display_name}</h1>
         </div>
-        <button type="button" className="button--text" onClick={onSignOut}>
+        <button type="button" className="button--text" onClick={signOut}>
           Sign out
         </button>
       </header>
+      {leaving && queue.length > 0 && (
+        <div className="note signing-out" role="alert">
+          <p>
+            {waitingWords(queue)} on this phone have not been sent yet. If you sign out, they wait here
+            and are sent the next time you sign in as {user.email}.
+          </p>
+          <button type="button" className="button" onClick={() => setLeaving(false)}>
+            Stay signed in
+          </button>
+          <button type="button" className="button button--soft" onClick={onSignOut}>
+            Sign out anyway
+          </button>
+        </div>
+      )}
+      <SaveStatus />
       {body}
       {program !== null && program.status !== 'generating' && (
         <section className="card stack">

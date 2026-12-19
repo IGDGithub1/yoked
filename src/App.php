@@ -25,6 +25,7 @@ use Yoked\Quiz\Quiz;
 use Yoked\Routes\AccountRoutes;
 use Yoked\Routes\ExerciseRoutes;
 use Yoked\Routes\HealthRoutes;
+use Yoked\Routes\OfflineRoutes;
 use Yoked\Routes\ProgramRoutes;
 use Yoked\Routes\QaRoutes;
 use Yoked\Routes\QuizRoutes;
@@ -83,6 +84,7 @@ final class App
         WorkoutRoutes::register($this->router, $this);
         ExerciseRoutes::register($this->router, $this);
         QaRoutes::register($this->router, $this);
+        OfflineRoutes::register($this->router, $this);
     }
 
     /**
@@ -117,6 +119,17 @@ final class App
     {
         $base = rtrim($this->config->string('storage', $this->root . '/storage'), '/');
         return $sub === '' ? $base : $base . '/' . $sub;
+    }
+
+    /**
+     * A line for the server's error log, for things worth a look that are not errors. Tests run
+     * with env "test" and log nothing: PHPUnit would take the line for output.
+     */
+    public function log(string $line): void
+    {
+        if ($this->config->env() !== 'test') {
+            error_log('[yoked] ' . $line);
+        }
     }
 
     public function migrator(): Migrator

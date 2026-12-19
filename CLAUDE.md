@@ -21,8 +21,10 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   server (workouts and sets, `POST /api/sync`, the gym data, history, the `band` load type), is
   on dev. Batch 2, the screens (Today, the gym screen and rest timer, finishing, past workouts,
   exercise history, "Run it again"), is on dev, with a dev-only preview (a demo account with a
-  copy of the owner's program, already under way; see the spec's "Built"). Next: working with no
-  signal (batch 3). The owner trains on Android and the second user on iPhone; test both.
+  copy of the owner's program, already under way; see the spec's "Built"). Batch 3, working with
+  no signal (the phone's storage and queue, the service worker at `/sw`, the offline tests), is
+  built on the branch and waits for the owner's go-ahead to reach dev. The owner trains on
+  Android and the second user on iPhone; test both.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
@@ -40,6 +42,7 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
 composer check                         # PHPStan (level 8), then PHPUnit
 vendor/bin/phpunit --filter SessionTest
 cd app && npm run build                # typecheck + build
+cd app && npm run build && npm run e2e # offline tests (Playwright; own server and yoked_e2e_test)
 php -S 127.0.0.1:8080 bin/dev-router.php
 php bin/migrate.php [--status]
 php bin/seed-exercises.php             # make the exercise tables match the seed file
@@ -67,11 +70,15 @@ src/Ai/                  the Claude client (interface, SDK implementation, CallL
 src/Programs/            candidates, rules, prompt, validator, schedule, weeks, the Generator
 src/Workouts/            logging: set kinds and checks, bests, Sync (changes from the phone), gym data
 src/Qa/                  the preview on dev: a demo account with a program under way (QaRoutes)
+src/Offline/             the service worker's template and the code that fills it in (served at /sw)
 public_html/             .htaccess and api/index.php, the only PHP the web server can reach
 bin/                     CLI scripts (they 404 over the web) and deploy scripts
 tests/                   PHPUnit; tests/Support has TestCase, TestClient, FrozenClock, FakeClaude
+tests/e2e/setup.php      the offline tests' database and people
 app/src/                 the React app; api.ts is the only place that calls the server
+app/src/storage.ts       the phone's storage (IndexedDB): copies of answers, the queue, workouts
 app/src/gym/             gym mode: Today, the gym screen, rest timer, logging rules, the store
+app/e2e/                 Playwright tests: logging with no signal, two tabs, an expired sign-in
 database/seed/           exercises.json, the library's source of truth, and its README (fields, cleanup)
 ```
 

@@ -7,15 +7,15 @@ declare(strict_types=1);
  *
  *   php -S 127.0.0.1:8080 bin/dev-router.php
  *
- * /api/* goes to the front controller. Anything else is served from the built app in
- * app/dist, falling back to index.html for client-side routes. During front-end work, run
- * `npm run dev` in app/ instead: Vite serves the app and forwards /api here.
+ * /api/* and the service worker (/sw) go to the front controller. Anything else is served
+ * from the built app in app/dist, falling back to index.html for client-side routes. During
+ * front-end work, run `npm run dev` in app/ instead: Vite serves the app and forwards /api here.
  */
 
 $root = dirname(__DIR__);
 $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
 
-if (preg_match('#^/api(/|$)#', $path) === 1) {
+if (preg_match('#^/api(/|$)#', $path) === 1 || $path === '/sw') {
     require $root . '/public_html/api/index.php';
     return true;
 }

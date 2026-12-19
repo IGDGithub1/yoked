@@ -10,6 +10,8 @@ import {
   type User,
 } from './api';
 import iconUrl from './icons/icon.svg';
+import { SIGN_IN_AGAIN } from './gym/SaveStatus';
+import { close as closeGym, open as openGym } from './gym/store';
 import { ProgramArea } from './Program';
 import { QuizFlow, startingQuestion } from './Quiz';
 
@@ -32,6 +34,20 @@ export function App() {
   };
 
   useEffect(load, []);
+
+  // Changes on the phone wait for a sign-in to their account: go to the sign-in screen.
+  useEffect(() => {
+    const again = () => {
+      void signOut()
+        .catch(() => undefined)
+        .finally(() => {
+          closeGym();
+          setState({ kind: 'signed-out' });
+        });
+    };
+    window.addEventListener(SIGN_IN_AGAIN, again);
+    return () => window.removeEventListener(SIGN_IN_AGAIN, again);
+  }, []);
 
   switch (state.kind) {
     case 'loading':
@@ -68,6 +84,10 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
     try {
       const session = await signIn(email, password, remember);
       if (session.user) {
+        // Start at Today: the address may be a workout of whoever was signed in before.
+        if (window.location.hash !== '' && window.location.hash !== '#/') {
+          window.location.hash = '#/';
+        }
         onSignedIn(session.user);
       }
     } catch (e) {
@@ -133,6 +153,11 @@ function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: ()
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // What the phone kept for this account: open workouts and changes still to send.
+  useEffect(() => {
+    void openGym(signedIn.id);
+  }, [signedIn.id]);
+
   // The browser's time zone is saved without asking, so "today" follows where the person is.
   useEffect(() => {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -183,7 +208,12 @@ function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: ()
     );
   }
   const leave = () => {
-    signOut().finally(onSignedOut);
+    void signOut()
+      .catch(() => undefined)
+      .finally(() => {
+        closeGym();
+        onSignedOut();
+      });
   };
   return <ProgramArea user={user} quiz={quiz} onChangeAnswers={() => setEditing(true)} onSignOut={leave} />;
 }

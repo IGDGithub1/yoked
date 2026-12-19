@@ -232,8 +232,9 @@ The rule from `docs/PRINCIPLES.md` is that the gym screen never loses a set. The
    workout. With no signal, it uses that copy. "Last time" includes sets logged on the phone
    that have not been sent yet.
 6. **The app opens with no signal.** A service worker keeps the app's own files on the phone.
-   - It is served through PHP at `/sw.js`, marked never to be cached, because the host caches
-     `.js` files for a year (see `CLAUDE.md`).
+   - It is served through PHP at `/sw`, marked never to be cached, because the host caches
+     `.js` files for a year (see `CLAUDE.md`). The name has no `.js`, so the host's nginx never
+     takes it (see "Built").
    - `index.html` is fetched fresh when there is a connection and comes from the phone when
      there is not. The other files have content-hashed names, so they are kept as they are.
    - A new version of the app takes over the next time the app opens, never in the middle of a
@@ -280,7 +281,7 @@ Migration `0006_workouts.sql` adds two tables. Nothing existing changes.
 | `GET /api/workouts/{id}` | One workout with its sets, for the summary and past workouts |
 | `GET /api/exercises/{slug}/history` | Your recent sets of one exercise |
 | `POST /api/programs/{id}/repeat` | Run a finished program again: a copy, with new slot ids, starting this week or next (see "Built") |
-| `GET /sw.js` | The service worker, through PHP, never cached |
+| `GET /sw` | The service worker, through PHP, never cached (see "Built") |
 
 `GET /api/programs/current` also gains, for each session in each week, whether it was done and
 on which day.
@@ -451,6 +452,60 @@ phone.
 - **`POST /api/programs/{id}/repeat`** takes `week` ("this" or "next") and answers 201 with the
   new program; 400 before the four weeks are over or for a program that is not active, and 404
   for someone else's.
+
+Batch 3, working with no signal, December 2026. Checked by the offline tests below and in a
+browser against a local server; adding Yoked to a home screen and airplane mode need a real phone.
+
+- **The service worker is at `/sw`, not `/sw.js`.** The host's nginx serves anything ending in
+  `.js` from disk with a year's cache before Apache sees the request, whatever `.htaccess` says.
+  `.htaccess` sends `/sw` to the front controller, and `src/Routes/OfflineRoutes.php` answers it
+  with `Cache-Control: no-store`. It is made from `src/Offline/service-worker.js`: PHP fills in
+  the files the built `index.html` names (the page, the script, the styles, the icons, the
+  manifest) and a version from the page's hash, so every deploy is a new worker. With no build it
+  answers 404. Only the built app registers it; `npm run dev` does not.
+- **What the worker keeps:** the page, fetched fresh when there is a signal and taken from the
+  phone when there is not, or after 4 seconds of waiting; and the built files, which never change
+  under their names. The page also hands it the fonts it loaded before the worker was running.
+  It never touches `/api/`.
+- **The app keeps a copy of every answer it fetches** (`app/src/storage.ts`, IndexedDB), per
+  account. With no signal, or when the server takes more than 8 seconds, it uses the copy, so
+  the program, Today, past workouts and exercise history all open offline. Signing out forgets the
+  account's copies, but not its waiting changes.
+- **A journal for the moment of a tap.** IndexedDB finishes writing a moment after the tap, and a
+  reload in that moment lost the change in testing. So each change is first written to
+  `localStorage`, which is immediate, and leaves it once IndexedDB has it. Opening the app moves
+  anything left there into IndexedDB.
+- **Tabs.** Two tabs of Yoked share what waits: a change in one tells the others to read storage
+  again (`BroadcastChannel`), and sending holds a lock (Web Locks), so two tabs do not send the
+  same changes at once. Each change has its own id, so sending one twice would change nothing.
+- **Only for its own account.** What waits is kept with the account that made it. `POST
+  /api/sync` takes `account`, and answers 409 if someone else is signed in. With 401 or 409 the
+  app stops trying, and the status line says "2 sets saved on this phone. Sign in again to send
+  them." with a **Sign in** button. Signing in to another account shows none of it; signing in to
+  the same one sends it.
+- **The status line** is on the gym screen and on the home screen, under the header. It counts
+  sets ("2 sets", "1 set"), or says "Changes" for a finish or a note. After a day of failed
+  attempts it says the changes are safe and to open Yoked where there is a signal.
+- **Signing out with changes waiting asks first:** "2 sets on this phone have not been sent yet.
+  If you sign out, they wait here and are sent the next time you sign in as …", with **Stay
+  signed in** and **Sign out anyway**.
+- **After signing in, the app opens at Today,** not at the address it was on: that could be a
+  workout of the account that was signed in before.
+- **A refused change** is kept (the last 50) and shown on its workout, as before, and the server
+  now writes it to the PHP error log (`App::log()`, silent in tests).
+- **Storage that lasts:** starting a workout asks the browser to keep the site's storage
+  (`navigator.storage.persist()`). The hint to add Yoked to the home screen shows once, on the
+  gym screen, on an iPhone in Safari outside the home screen app.
+- **The phone's copy of a workout** wins over the server's while it has changes waiting, or when
+  it changed after the gym data was fetched. Once fresh gym data arrives, workouts with nothing
+  waiting are removed from the phone.
+- **The offline tests** are in `app/e2e/offline.spec.ts`, run with `npm run e2e` in `app/`:
+  - with the network off, log sets, reload, turn it back on: each set reaches the server once;
+  - the same with two tabs open, each logging sets of the same workout;
+  - with the sign-in expired: another account sees nothing, then the same account sends them.
+
+  Playwright starts its own server on port 8091 with its own database (`yoked_e2e_test`, rebuilt
+  by `tests/e2e/setup.php` on every run), against the built app. CI runs them in an `e2e` job.
 
 ### The preview on dev
 

@@ -38,6 +38,12 @@ final class WorkoutRoutes
             if (!$app->rateLimit->hit("sync:user:{$userId}", self::SYNC_LIMIT, 3600)) {
                 throw HttpError::tooManyRequests('Saving has paused for a while. Your sets are safe on this phone and will be sent later.');
             }
+            // Changes kept on a phone belong to the account that made them. If someone else is
+            // signed in now, they wait on the phone for a sign-in to that account.
+            $account = $ctx->request->input('account');
+            if ($account !== null && $account !== $userId) {
+                throw new HttpError(409, 'These changes were made by another account. Sign in to that account to send them.', ['other_account' => true]);
+            }
             $changes = $ctx->request->input('changes');
             if (!is_array($changes) || !array_is_list($changes)) {
                 throw HttpError::badRequest('Send the changes as a list.');
@@ -45,7 +51,14 @@ final class WorkoutRoutes
             if (count($changes) > Sync::MAX_CHANGES) {
                 throw HttpError::badRequest('Send at most ' . Sync::MAX_CHANGES . ' changes at a time.');
             }
-            return Response::json(['results' => $app->sync->apply($userId, $changes)]);
+            $results = $app->sync->apply($userId, $changes);
+            // The app checks the same limits, so a refusal is a bug somewhere: keep a record.
+            foreach ($results as $result) {
+                if ($result['status'] === 'refused') {
+                    $app->log(sprintf('sync refused for user %d: %s (%s)', $userId, $result['error'] ?? '', $result['id'] ?? 'no id'));
+                }
+            }
+            return Response::json(['results' => $results]);
         });
 
         $router->get('workouts/{id}', static function (Context $ctx, array $params) use ($app): Response {
