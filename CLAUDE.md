@@ -11,16 +11,14 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
 
 - Done: accounts (sign-in, remember-me, CSRF, rate limiting), migrations, health check, CI,
   deploys to dev and production, an app shell (sign-in) in the chosen look.
-- In progress: step 1, "Your program" (`docs/specs/01-your-program.md`). Its questions are
-  answered; the decisions are at the end of the spec, and its "Built" section records where the
-  code differs from the plan. Done: the exercise library, the quiz, the Claude client, program
-  generation (candidates, prompt, validation with one repair round, schedule, weeks), the
-  program screens, and two rounds of changes from the owner's review of the first live program
-  on dev (firm days, cardio, big-to-small order; then the days slider, goals with cardio days,
-  Tone up, the core wake-up and the bonus session); the owner reviewed the second live program
-  and is happy with it. The form cues and the programmable exercises' step-by-step instructions
-  are written and checked by code, and a second library cleanup is done (`database/seed/README.md`).
-  Next: the owner's review of the cues and steps, which finishes step 1.
+- Done for the owner: step 1, "Your program" (`docs/specs/01-your-program.md`). Its decisions are
+  at the end of the spec, and its "Built" section records where the code differs from the plan:
+  the exercise library (cleaned up twice, with form cues and step-by-step instructions checked
+  by code; see `database/seed/README.md`), the quiz, the Claude client, program generation, the
+  program screens, and two rounds of changes from the owner's reviews on dev. The owner tests
+  alone on dev until they bring in the second user.
+- In progress: step 2, "Gym mode" (`docs/specs/02-gym-mode.md`). The spec is a draft waiting
+  for the owner's answers to its open questions; nothing is built yet.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.

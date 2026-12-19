@@ -1,0 +1,376 @@
+# Step 2: Gym mode
+
+**Status: draft.** Written December 2026, after the owner's review of step 1. The open questions
+are at the end; nothing is built until they are answered.
+
+## Goal
+
+In the gym, the person opens Yoked, sees today's session, and logs every set with one hand and
+a couple of taps. The weight and reps are already filled in. A rest timer runs between sets.
+Nothing they log is ever lost, even with no signal. Week 1's logs give them their working
+weights, and step 3 adjusts the program from those weights.
+
+**Checkpoint:** the owner trains with it on dev for two weeks first. The second user joins when
+the owner says it is ready, then trains with it for two weeks as well. Each answers three
+questions:
+- *Did it ever lose a set, count one twice, or get in your way?*
+- *Was logging quicker than whatever you use now?*
+- *What would you change?*
+
+Step 3 starts once the answers are mostly "no, yes, not much".
+
+## In and out
+
+| In step 2 | Not in step 2 |
+|---|---|
+| Today: what is on today, and the rest of the week | Weights worked out by the program (step 3) |
+| The gym screen: one exercise at a time, logging set by set | Changing the program: swaps, moving days (steps 3 and 4) |
+| Weight and reps filled in from last time and the plan | Exercises the plan does not have |
+| "Last time" and "Best yet" | Charts and progress graphs |
+| A rest timer, including in supersets and cardio intervals | Notifications while the app is closed |
+| Holds, carries and cardio timed in the app | Distance, pace or machine level for cardio |
+| Works with no signal; a set is never lost or counted twice | A plate calculator |
+| Finishing a workout, with a short note | The weekly check-in (step 3) |
+| Past workouts and each exercise's recent sets | Claude: step 2 makes no calls to Claude |
+
+## The flow
+
+### 1. Today
+
+The home screen of a started program gets a **Today** card above the week:
+
+- **A session today, not done yet:** "Today · Week 2", the session's name and focus, how long
+  it takes and how many exercises it has, and **Start**. This card is the screen's one yellow
+  item: a yellow fill with ink text, as `docs/DESIGN.md` allows for today's workout.
+- **A workout in progress:** **Carry on**, with how far along it is ("3 of 6 exercises").
+- **Done today:** a tick, the time it took and the sets done, then the next session ("Next:
+  Lower B, Thursday").
+- **A rest day:** "Rest day. Next: Lower B, Thursday."
+- **Also this week:** this week's sessions not done yet, each with Start. Doing one today is
+  fine (see "Which session is today").
+- **Optional sessions** (easy cardio, the week 3 bonus) show with "Optional", and can be
+  started the same way.
+- **Before the start date:** "Your program starts Monday 5 January", with no Start.
+- **After week 4:** "You have finished your 4 weeks", followed by whatever question 6 decides.
+
+### 2. Before you start
+
+**Start** opens the session as it looks now (the read-only session screen from step 1), with
+two additions: "Warm up for about 5 minutes first: easy cardio, then a light set of your first
+exercise", and a full-width **Start workout** button. Pressing that button starts the clock and
+creates the workout.
+
+In week 1 the screen also says: "Week 1 finds your weights. Start light. If a set leaves more
+than 3 reps in the tank, add weight for the next one."
+
+### 3. The gym screen
+
+This follows the reference screen you chose: "Gym mode" on the "Chosen look" page of the design
+canvas.
+
+- **Header:** a back arrow, the session's name, "Week 2 · Thursday", and **Finish**. The back
+  arrow goes to the session list; the workout stays open.
+- **Progress bar:** one segment per exercise: done in ink, the current one in violet, the rest
+  pale. Tapping it opens the exercise list, where you can go to any exercise or skip one.
+- **The exercise:** "Exercise 3 of 6" and the name. Tapping the name shows the form cues and
+  steps in a sheet, without leaving the workout.
+- **Chips:** sets × target ("3 × 8–10 reps"), reps in reserve ("2 in reserve") and rest ("Rest
+  2:00"). Below them, the coaching note if the slot has one.
+- **Last time:** "Last time, Mon 5 Jan: 50 lb × 10, 10, 9".
+- **The sets card:**
+  - Sets already logged are rows: a tick, "Set 1", "55 lb × 10", and "Best yet" in yellow
+    where it applies. Tap a row to change or remove it.
+  - Below the rows comes the next set ("Set 3 · last set"), with a stepper for each number and
+    a full-width **Log set 3** button. The steppers have big minus and plus buttons; tapping the
+    number itself opens the keypad.
+  - After the last planned set, a small "Add a set" link logs an extra set.
+- **Up next:** the next two exercises.
+
+**After the last set of an exercise**, the screen moves straight to the next exercise not yet
+done, with the rest timer already running. You rest while you walk to the next station.
+
+**Supersets** take turns by themselves. In superset A, set 1 of A1 is followed by set 1 of A2
+with no rest. The rest comes after each round, then set 2 of A1. The screen says "Superset A ·
+1 of 2".
+
+**Timed sets** (planks, wall sits, cardio) have a big **Start** instead of steppers. It counts up
+next to the target, and **Done** logs the time. You can also type the time and log it, for
+example from the treadmill's display. Cardio intervals are timed sets with the rest timer
+between rounds.
+
+### 4. The rest timer
+
+- It starts when a set is logged, at the slot's rest time. In a superset, it starts after the
+  round's last exercise.
+- It is the dark strip with yellow digits from the reference screen. It has **Skip** and **+30 s**.
+- It counts from the time the set was logged, not from the last tick, so it is still right
+  after the screen locks and wakes.
+- At zero it says "Rest over" and stays until the next set. Whether it vibrates or makes a
+  sound is question 4.
+
+### 5. Finish
+
+**Finish** works at any time. If sets are left, it asks first: "Finish now? 4 sets are not
+logged."
+
+The summary shows:
+- how long the workout took;
+- the sets done out of the sets planned;
+- any exercises skipped;
+- up to three bests (a yellow mark, matching the badge).
+
+An optional "How did it go?" field holds up to 500 characters; step 3's weekly review will read
+it. **Done** returns to Today.
+
+A workout left open, because the phone died or you forgot, is finished by itself 4 hours after
+its last logged set, with what was logged.
+
+### 6. Afterwards
+
+- **The week view** ticks the sessions done, with the day they were done. A session from a past
+  week that was never done says "Not done", in grey. No red: it is not an error.
+- **A done session** opens its log. A set can still be changed or removed there, for fixing a
+  typo.
+- **The exercise screen** gains a "Your sets" card: the last five times you did it, newest
+  first, and your best.
+
+## Which session is today
+
+- The program's weeks run Monday to Sunday from the start date, in the account's time zone.
+- A session can be done on any day of its own week. If it is done on a different day, it still
+  counts for its week, and the log keeps the date it was done.
+- Each session is done once a week. Starting it again opens the same workout.
+- The bonus session belongs to week 3 only. Easy cardio sessions can be done any week.
+- A week's sessions not done by Sunday night are "not done". The program does not move. Whether
+  it should is question 5.
+
+## Logging each kind of exercise
+
+What the set asks for comes from the exercise's load type, and what it says comes from its
+equipment. Counts are of the 178 exercises a program can use.
+
+| Kind | How many | Asks for | Notes |
+|---|---|---|---|
+| Barbell, trap bar, Smith machine | 27 | Weight, reps | How the bar is counted is question 2 |
+| Dumbbells, kettlebells | 40 | Weight, reps | "Weight per dumbbell": one dumbbell's weight (question 2) |
+| Cables and machines | 38 | Weight, reps | The number on the stack, or the plates loaded |
+| Medicine ball | 2 | Weight, reps | The ball's weight |
+| Bands | 11 | Band, reps | Which band: question 3. Needs a library change (below) |
+| Bodyweight | 42 | Reps | Includes the ball leg curl once the library is fixed |
+| Assisted | 2 | Assistance, reps | The machine's help in weight, or the band that helps; less help is progress |
+| Holds | 3 | Seconds | Plank, side plank, wall sit |
+| Carries | 2 | Weight per hand, metres | Farmer and suitcase carries |
+| Cardio | 11 | Time | Each interval round is a set |
+
+Whether each set also asks how many reps you had left is question 1.
+
+**Limits** (the app checks them, and the server checks them again):
+- weight from 0 to 1,500 lb or 700 kg, in steps as small as a quarter;
+- reps 0 to 100;
+- holds up to 10 minutes;
+- cardio up to 3 hours;
+- carries up to 1,000 metres.
+
+The stepper moves weight by 5 lb or 2.5 kg, and holds and cardio by 5 seconds or 1 minute. Any
+other value can be typed.
+
+**Units.** Weights are shown in the account's unit (quiz question 13). A logged weight is kept
+exactly as it was entered, with its unit. If the account's unit changes later, old logs are
+shown converted, rounded to 0.5 lb or 0.25 kg.
+
+## Filling in the numbers
+
+The aim is that most sets are logged with one tap on **Log set**.
+
+- **Weight:**
+  1. The weight this slot was last logged with: the same set number if it exists, otherwise the
+     last set.
+  2. Otherwise, the last weight logged for this exercise anywhere, such as an earlier program.
+  3. Otherwise empty, with "Pick a weight you could lift for 2 more reps" (this week's reps in
+     reserve). **Log** stays off until a weight is entered.
+- **Reps:** last time's reps for this set at this slot, otherwise the top of the target range.
+- **Within a workout,** each new set starts from the set you just logged.
+- **Holds and cardio:** this week's target time.
+- **"Last time"** comes from this slot. If there is nothing there, it comes from this exercise
+  in an earlier program, and says so.
+- **"Best yet"** marks a set that no earlier set of the same exercise matches or beats on both
+  counts: more weight for at least as many reps, or more reps with at least as much weight. For
+  bodyweight it is more reps; for holds, longer; for assisted exercises, less help for at least
+  as many reps. It is never shown the first time you do an exercise.
+- **Range hint.** After a set, one line under the steppers, from a rule in code:
+  - two or more reps above the range: "That was light: add weight for the next set";
+  - below the range: "Below the range: take a little off, or keep it and aim for 8".
+
+  It changes nothing by itself.
+
+## Never losing a set
+
+The rule from `docs/PRINCIPLES.md` is that the gym screen never loses a set. The design:
+
+1. **The phone first.** Logging writes the set to the phone's storage (IndexedDB) before
+   anything else, and shows it as logged at once. Sending it to the server happens in the
+   background and never holds up the screen.
+2. **Ids made on the phone.** Every workout and set gets an id (a UUID) on the phone, and the
+   server stores it. Sending the same change twice changes nothing, so the app can retry as
+   often as it needs to.
+3. **A queue of changes,** sent oldest first in one request (`POST /api/sync`). There are four
+   kinds: start a workout, log or change a set, remove a set, finish a workout. The app sends:
+   - after each change;
+   - every 30 seconds while anything is waiting;
+   - when the connection comes back;
+   - when the app opens.
+4. **Newer wins.** Each change carries the time it was made on the phone. An older change never
+   overwrites a newer one, and a removed set stays removed.
+5. **What the gym needs is on the phone.** Whenever the app opens with a connection, it fetches
+   the current week (`GET /api/gym`) and keeps it: the targets, last time, bests, and any open
+   workout. With no signal, it uses that copy. "Last time" includes sets logged on the phone
+   that have not been sent yet.
+6. **The app opens with no signal.** A service worker keeps the app's own files on the phone.
+   - It is served through PHP at `/sw.js`, marked never to be cached, because the host caches
+     `.js` files for a year (see `CLAUDE.md`).
+   - `index.html` is fetched fresh when there is a connection and comes from the phone when
+     there is not. The other files have content-hashed names, so they are kept as they are.
+   - A new version of the app takes over the next time the app opens, never in the middle of a
+     workout.
+7. **Quiet about saving.** When everything is sent, the header shows nothing. While something
+   waits, it shows a small cloud and "2 sets saved on this phone". Only after a day of failed
+   attempts does it show a plain message saying what to do.
+8. **Signing out and signing in.**
+   - Signing out with unsent changes asks first.
+   - "Keep me signed in" lasts 60 days. If the sign-in has expired, unsent changes wait for the
+     next sign-in to the same account, and are never sent as another account.
+9. **A refused change** should not happen, because the app checks the same limits as the
+   server. If one does, it is kept on the phone and shown on its workout with the reason, and
+   the server logs it.
+10. **Storage that lasts.** The app asks the browser to keep its storage. On an iPhone, Safari
+    may clear the data of a site that has not been opened for seven days unless it is on the
+    home screen, so the app suggests adding Yoked to the home screen the first time a workout
+    starts.
+
+## Data
+
+Migration `0006_workouts.sql` adds two tables. Nothing existing changes.
+
+| Table | Holds |
+|---|---|
+| `workouts` | user, program, session, week, the phone's id, the date it was done (local), started and finished times, open or finished, the note, and when it last changed on the phone. One per session per week |
+| `workout_sets` | workout, slot, exercise, set number, the phone's id, then whichever of these the exercise asks for: weight and its unit, band, reps, seconds, metres, reps left. Also when it was logged, when it last changed on the phone, and when it was removed |
+
+- **Sets point at slots.** A set refers to its slot's permanent id, as `docs/PRINCIPLES.md`
+  requires. It also stores the exercise, so "last time" and bests can follow an exercise from
+  one program to the next.
+- **Slots are never deleted.** A program that is replaced is archived, never deleted, so a
+  slot's logs keep their link to it.
+- **A removed set** keeps its row, marked removed. That way a late change from another phone
+  cannot bring it back.
+- **Weeks are still worked out, not stored.** A workout records which week it belongs to.
+
+## Endpoints
+
+| Method and path | Does |
+|---|---|
+| `GET /api/gym` | The current week of the active program: today's date, each session's state (to do, open, done, not done), and for every slot this week the targets, last time and best. Also any open workout, with its sets |
+| `POST /api/sync` | Applies queued changes in order and returns each one's result. Every change is checked: the slot must be in the person's own program and in that workout's session, and the numbers must be within the limits |
+| `GET /api/workouts/{id}` | One workout with its sets, for the summary and past workouts |
+| `GET /api/exercises/{slug}/history` | Your recent sets of one exercise |
+| `GET /sw.js` | The service worker, through PHP, never cached |
+
+`GET /api/programs/current` also gains, for each session in each week, whether it was done and
+on which day.
+
+Every write carries the CSRF token, checked once in `App::handle`. The app already fetches a
+fresh token and tries again when one has expired. Sync is rate limited per account.
+
+## Library changes
+
+The seed file needs two fixes before logging can work:
+
+- **A `band` load type** for the 11 exercises where a band is the resistance:
+  - the nine marked "weight" today: band curl, band good morning, band pushdown, band row,
+    cross over with bands, external rotation with band, lateral raise with bands, seated band
+    hamstring curl, and shoulder press with bands;
+  - the two marked "bodyweight": band pull-apart and monster walk.
+
+  These ask which band instead of a weight.
+- **The band-assisted pull-up** becomes `assisted`, with a band instead of a weight as its help.
+- **The ball leg curl** is marked "weight" but takes none: it becomes `bodyweight`.
+
+The library's README records the changes, as before.
+
+## Testing
+
+**Server**, through `TestClient`:
+- sending the same change twice gives one set;
+- an older change arriving after a newer one is ignored;
+- a removed set stays removed when a late change for it arrives;
+- another user's slot or workout is refused;
+- each kind of exercise accepts only its own fields, within the limits;
+- week and date rules hold in the person's time zone around midnight and the clock change, using
+  `FrozenClock`;
+- the choices for pre-filled numbers, last time and bests are tested;
+- an open workout finishes by itself after 4 hours.
+
+**Offline, end to end**, with Playwright against the local server: with the network off, log
+sets and reload the app, then turn the network back on and check every set is in the database
+exactly once. The same test runs with an expired sign-in and with two tabs open. These tests
+run locally and in CI.
+
+**Claude:** none. Step 2 makes no calls to Claude, and the tests never need `FakeClaude`.
+
+## Cost
+
+Nothing. Step 2 makes no calls to Claude.
+
+## Build order
+
+Three batches. Each goes to the branch, then to dev with your go-ahead:
+
+1. **Server:** the tables, sync, the gym data, the library change, and their tests.
+2. **The screens, online first:**
+   - Today;
+   - the session before you start;
+   - the gym screen with the rest timer;
+   - finishing a workout;
+   - past workouts and exercise history.
+3. **No signal:**
+   - the phone's storage and the queue;
+   - the service worker;
+   - the offline tests.
+
+After the third batch, the owner trains with it on dev.
+
+## Open questions
+
+1. **How many reps you had left.** Week 1 and step 3 work best knowing how hard a set really
+   was. The choices:
+   - (a) don't ask: assume each set hit its target;
+   - (b) a row of small buttons (0, 1, 2, 3, 4+) under every set, already set to the target;
+   - (c) the same buttons on the last set of each exercise only.
+
+   I'd suggest (c): one tap per exercise, enough for step 3 to judge each weight.
+2. **How weights are counted.** I'd suggest:
+   - barbells and the trap bar: the total, bar included;
+   - dumbbells and kettlebells: one dumbbell's weight;
+   - the Smith machine: the plates added, since its bars weigh different amounts and are rarely
+     labelled.
+
+   The screen says which, next to the number.
+3. **Bands.** Light, medium, heavy, extra heavy? Or by colour (colours differ by brand), or the
+   number printed on the band? I'd suggest the four names.
+4. **The end of a rest, and your phones.**
+   - A web app on an iPhone cannot vibrate; one on Android can. Both can play a short sound
+     after a tap. Should the timer beep when rest is over, with a switch to turn it off?
+   - Should the screen stay on during a workout? I'd suggest yes to both.
+   - Which phones do you two train with? That decides what I test on.
+5. **Missed sessions.** In step 2 the program keeps to the calendar: a session can move within
+   its own week, and a week's leftovers are "not done". The other choice is for the program to
+   wait for you, pushing everything later. I'd suggest keeping to the calendar for now. A
+   "pause a week" edit fits step 3, which makes small edits anyway.
+6. **When your 4 weeks end before step 3 is ready.** Offer "Run it again" (the same program
+   copied to start the next Monday, carrying your weights over) and "Make a new program" (the
+   quiz)? Running it again costs nothing; a new program is one Claude call. I'd suggest offering
+   both.
+7. **Anything from how you log now** (paper, a notes app, another app) that you would miss?
+
+**Decided already:** the owner tests alone on dev first. Production needs its one-time setup
+(`docs/DEPLOY.md`, which includes retiring the old app) before the second user joins.

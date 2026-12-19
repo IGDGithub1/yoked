@@ -1,7 +1,10 @@
 # Step 1: Your program
 
-**Status: approved, in progress.** The owner answered the open questions in December 2026; the
-answers are under "Decisions" at the end.
+**Status: done for the owner.** The owner answered the open questions in December 2026; the
+answers are under "Decisions" at the end. The owner then read their program and reviewed the
+programmable list, the form cues and the step-by-step instructions (December 19, 2026, no
+changes asked for). The owner tests alone on dev until they bring in the second user, who will
+answer the checkpoint's questions then. Next: step 2 (`02-gym-mode.md`).
 
 ## Goal
 
@@ -253,11 +256,11 @@ and runs on every deploy after migrations.
 2. **Programmable set.** 178 well-known exercises that Claude may prescribe, 16 of them added so
    every kind of setup has enough choices. The rest stay in the library for search, logging an
    extra exercise and swaps. A smaller, familiar list makes better programs and a smaller prompt.
-   The owner is reviewing the list.
+   The owner reviewed the list.
 3. **Cues.** Each programmable exercise has two or three short form cues, stored in the seed
    file: the set-up, the key point, then the common fault put positively. They were written
    offline by Claude, with no API calls, in six batches that followed one style guide. Code
-   checks them (`SeedFile`), and the owner reviews them.
+   checks them (`SeedFile`), and the owner reviewed them.
 4. **Step-by-step instructions.** Shown under the cues. The source dataset's steps were wordy,
    sometimes wrong, and missing for 34 programmable exercises, so each programmable exercise
    now has three to six steps written the same way as the cues, in their own `instructions`
