@@ -17,8 +17,8 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   generation (candidates, prompt, validation with one repair round, schedule, weeks), the
   program screens, and two rounds of changes from the owner's review of the first live program
   on dev (firm days, cardio, big-to-small order; then the days slider, goals with cardio days,
-  Tone up, the core wake-up and the bonus session). Next: the owner makes a new program on dev
-  and reviews it, then the form cues.
+  Tone up, the core wake-up and the bonus session); the owner reviewed the second live program
+  and is happy with it. Next: the form cues.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.

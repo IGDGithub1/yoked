@@ -315,6 +315,10 @@ program**, and the same again for each revision. A repair round adds up to one m
 with a few revisions each, step 1 should cost a few dollars in total. The `ai_calls` table gives
 the real numbers.
 
+Measured on dev: the first live program cost about $0.20 (December 18, 2026) and the second,
+with prompt version 3, $0.26 (December 19). The owner found the second one's order, groupings
+and optional cardio days right, and the new questions clearer.
+
 ## Built
 
 December 2026. What the code does where the plan above left a choice, and where it differs.
