@@ -30,22 +30,22 @@ final class WeekScheme
             return [
                 new Week(1, 'Learn the movements', 'Pick weights you could lift for 3 more reps. Get the form right first.', 3, false,
                     3, 'Shorter than written, at a pace where you can still talk.'),
-                new Week(2, 'Build', 'Add a little weight or a rep where last week felt easy. Stop with 2 reps left.', 2, false,
+                new Week(2, 'Build', 'Add a little weight or a rep where last week felt easy. Stop 2 reps short.', 2, false,
                     2, self::MORE),
-                new Week(3, 'Build', 'Keep adding a little where you can. Stop with 2 reps left.', 2, false,
+                new Week(3, 'Build', 'Keep adding a little where you can. Stop 2 reps short.', 2, false,
                     1, self::MORE),
-                new Week(4, 'Push a little', 'Your hardest week: stop with 1 or 2 reps left.', 1, false,
+                new Week(4, 'Push a little', 'Your hardest week: stop 1 or 2 reps short.', 1, false,
                     0, self::FULL),
             ];
         }
         return [
-            new Week(1, 'Calibrate', 'Find your working weights: stop each set with 3 reps left.', 3, false,
+            new Week(1, 'Calibrate', 'Find your working weights: stop each set 3 reps short.', 3, false,
                 2, 'A little shorter than written. Find a pace you can hold.'),
-            new Week(2, 'Build', 'Add weight or reps from last week. Stop with 2 reps left.', 2, false,
+            new Week(2, 'Build', 'Add weight or reps from last week. Stop 2 reps short.', 2, false,
                 1, self::MORE),
-            new Week(3, 'Push', 'Your hardest week: stop each set with 1 rep left, or 0 where the exercise says so.', 1, false,
+            new Week(3, 'Push', 'Your hardest week: stop each set 1 rep short.', 1, false,
                 0, self::FULL),
-            new Week(4, 'Lighter week', 'About two thirds of the sets, with 3 reps left. Recover before the next block.', 3, true,
+            new Week(4, 'Lighter week', 'About two thirds of the sets, each stopped 3 reps short. Recover before the next block.', 3, true,
                 0, 'Shorter and easier. Recover before the next block.'),
         ];
     }

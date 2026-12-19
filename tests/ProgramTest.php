@@ -84,9 +84,9 @@ final class ProgramTest extends TestCase
         self::assertSame(['Calibrate', 'Build', 'Push', 'Lighter week'], array_column($program['weeks'], 'label'));
         self::assertSame([false, false, false, true], array_column($program['weeks'], 'deload'));
         $targets = array_column($program['weeks'][0]['targets'], null, 'slot_id');
-        self::assertSame(['slot_id' => $slot['id'], 'sets' => 3, 'min' => 6, 'max' => 10, 'rir' => 3], $targets[$slot['id']]);
+        self::assertSame(['slot_id' => $slot['id'], 'sets' => 3, 'min' => 6, 'max' => 10, 'rir' => 3, 'all_out' => false], $targets[$slot['id']]);
         $deload = array_column($program['weeks'][3]['targets'], null, 'slot_id');
-        self::assertSame(['slot_id' => $slot['id'], 'sets' => 2, 'min' => 6, 'max' => 10, 'rir' => 3], $deload[$slot['id']]);
+        self::assertSame(['slot_id' => $slot['id'], 'sets' => 2, 'min' => 6, 'max' => 10, 'rir' => 3, 'all_out' => false], $deload[$slot['id']]);
         self::assertNull($program['weeks'][0]['starts_on']);
 
         // What Claude was sent.
@@ -108,6 +108,42 @@ final class ProgramTest extends TestCase
         // 9,000 x $4 + 6,000 x $20 + 5,000 x $5 (cache writes), per million.
         self::assertSame('0.181000', $call['cost_usd']);
         self::assertSame((int) $program['id'], (int) $call['program_id']);
+    }
+
+    public function testMachinesAndCablesGoAllOutOnTheLastSetToBuildMuscle(): void
+    {
+        $program = $this->made([]);
+        // Week by week, for intermediate lifters: calibrate, build, push, lighter.
+        $allOut = fn(string $slug): array => $this->each($program, $slug, 'all_out');
+
+        self::assertSame([false, true, true, false], $allOut('lat-pulldown'), 'a cable');
+        self::assertSame([false, true, true, false], $allOut('chest-supported-row'), 'a machine');
+        self::assertSame([false, true, true, false], $allOut('triceps-pushdown'), 'in a superset too');
+        self::assertSame([false, false, false, false], $allOut('leg-press'), 'not the big machine squats');
+        self::assertSame([false, false, false, false], $allOut('machine-hip-thrust'), 'nor the hinges');
+        self::assertSame([false, false, false, false], $allOut('cable-crunch'), 'nor core work');
+        self::assertSame([false, false, false, false], $allOut('db-lateral-raise'), 'free weights stop short');
+        self::assertSame([false, false, false, false], $allOut('barbell-bench-press'));
+        self::assertSame([false, false, false, false], $allOut('plank'), 'a hold');
+
+        // The other sets keep the week's effort.
+        self::assertSame([3, 2, 2, 3], $this->each($program, 'lat-pulldown', 'rir'));
+        self::assertSame([3, 2, 1, 3], $this->each($program, 'db-lateral-raise', 'rir'));
+    }
+
+    public function testOtherGoalsKeepEverySetShortOfFailure(): void
+    {
+        $program = $this->made(['goal' => 'strength']);
+        self::assertSame([false, false, false, false], $this->each($program, 'lat-pulldown', 'all_out'));
+    }
+
+    public function testEverySetButAnAllOutOneLeavesARep(): void
+    {
+        $draft = F::program();
+        $draft['sessions'][0]['slots'][5]['rir'] = 0; // the dumbbell lateral raise
+        $program = $this->made([], $draft);
+        self::assertSame([3, 2, 1, 3], $this->each($program, 'db-lateral-raise', 'rir'));
+        self::assertSame([false, false, false, false], $this->each($program, 'db-lateral-raise', 'all_out'));
     }
 
     public function testSessionsGoOnThePreferredDays(): void
@@ -583,6 +619,43 @@ final class ProgramTest extends TestCase
         $response = $browser->put('quiz', ['answers' => F::answers($answers)]);
         self::assertTrue($this->data($response)['complete'], (string) $response->body);
         return $browser;
+    }
+
+    /**
+     * A program made from these answers and this draft, as programs/current returns it.
+     *
+     * @param array<string, mixed> $answers
+     * @param array<string, mixed>|null $draft
+     * @return array<string, mixed>
+     */
+    private function made(array $answers, ?array $draft = null): array
+    {
+        $browser = $this->ready($answers);
+        $this->claude->queue(FakeClaude::json($draft ?? F::program()));
+        $browser->post('programs');
+        $program = $this->data($browser->get('programs/current'))['program'];
+        self::assertIsArray($program);
+        self::assertSame('draft', $program['status'], (string) json_encode($program));
+        /** @var array<string, mixed> $program */
+        return $program;
+    }
+
+    /**
+     * One field of the first slot with this exercise, in each of the four weeks.
+     *
+     * @param array<string, mixed> $program
+     * @return list<mixed>
+     */
+    private function each(array $program, string $slug, string $field): array
+    {
+        /** @var list<array{slots: list<array{id: int, exercise: array{slug: string}}>}> $sessions */
+        $sessions = $program['sessions'];
+        $slots = array_merge(...array_column($sessions, 'slots'));
+        $slot = array_values(array_filter($slots, static fn(array $s): bool => $s['exercise']['slug'] === $slug))[0] ?? null;
+        self::assertNotNull($slot, "No {$slug} in the program.");
+        /** @var list<array{targets: list<array<string, mixed>>}> $weeks */
+        $weeks = $program['weeks'];
+        return array_map(static fn(array $week): mixed => array_column($week['targets'], null, 'slot_id')[$slot['id']][$field] ?? null, $weeks);
     }
 
     /** The request Claude was sent $n-th, from 0. */

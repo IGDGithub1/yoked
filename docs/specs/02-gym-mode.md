@@ -530,3 +530,48 @@ in production and in tests its routes answer 404 and the session says `qa: null`
 - `POST /api/qa/demo` takes `stage` (`week1`, `week2`, `finished`); `POST /api/qa/leave` goes
   back. Both answer `{user, csrf, qa}`. The routes are in `src/Routes/QaRoutes.php`, the card in
   `app/src/QaPreview.tsx`.
+
+### The owner's review of the preview
+
+The owner went through the preview and found the screens too noisy: notes and tips read once
+stood in the way of the workout. They also asked why every set stops short of failure. Changed
+after that review, December 2026; where it differs from the batch 2 notes above, this wins.
+
+**Effort**
+
+- **The last set of machine and cable work goes all out** (`src/Programs/Effort.php`), when all
+  of these hold:
+  - the goal is Build muscle or Tone up;
+  - it is week 2 or later, and not the lighter week;
+  - the exercise is strength work, not core, with a weight or assistance on a machine or a
+    cable;
+  - it uses no free weight (barbell, dumbbell, kettlebell, trap bar, Smith machine);
+  - it is not a squat or a hinge, so the leg press, hack squat and hip thrust machines stay
+    short.
+
+  The week's target says so (`all_out` on each slot), and the gym screen labels that set "last
+  set, all out" and does not ask how many reps were left after it. The other sets keep their
+  target.
+- **Free weights always stop at least 1 rep short**, whatever a slot says. The hardest week's
+  floor stays 1, so all-out sets come only from the rule above, never from Claude's `rir`.
+- **The prompt** asks Claude for the hardest week's effort, usually 1 or 2, and never to tell
+  the person to go to failure, or how many reps to leave, in a note or a reason: code shows the
+  effort for each set.
+- **Plain words:** "Stop 2 reps short" and "All out" replace "in the tank" and "in reserve",
+  on every screen and in the week notes (`WeekScheme`). The question after a set is "Reps you
+  had left".
+
+**Quieter screens**
+
+- **The week line:** "Week 2: Build" with its dates and an ⓘ replaces the note boxes on the
+  session and home screens. It opens a sheet with the week's note, week 1's tip, what the effort
+  words mean, and on the home screen what the week holds and "Missed a day?".
+- **The session screen** starts with a warm-up row. Each exercise is a compact card: its name,
+  sets and reps (with "per side" when its note says so), and the coach's reason, kept because it
+  explains the choice and the order. Tapping the name opens a sheet with the note, the effort,
+  the form cues and the steps, and a link to the exercise's own page.
+- **The gym screen** leads with the exercise, one line of sets, reps, effort and rest, and last
+  time, then the set. The form cues and the steps are behind **How to** (or a tap on the name),
+  in the same sheet.
+- **Optional sessions** say why in one muted line (an easy day, or the hardest week's bonus).
+- **The week list** shows each session's length, not its focus, once the program has started.

@@ -129,11 +129,11 @@ export function BandPicker({ value, onChange, help }: { value: SetValues['band']
   );
 }
 
-/** Reps left in the tank, asked on an exercise's last set: 0, 1, 2, 3 or 4 or more. */
+/** How many more good reps were left, asked on an exercise's last set: 0, 1, 2, 3 or 4 or more. */
 export function RirPicker({ value, onChange }: { value: number | null; onChange: (n: number) => void }) {
   return (
     <fieldset className="segmented-field">
-      <legend className="stepper-label">Reps left in the tank</legend>
+      <legend className="stepper-label">Reps you had left</legend>
       <div className="segmented segmented--numbers">
         {[0, 1, 2, 3, 4].map((n) => (
           <button key={n} type="button" aria-pressed={value === n} onClick={() => onChange(n)}>

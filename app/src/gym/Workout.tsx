@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { getWorkout, type Gym, type LastTime, type LoggedSet, type Program, type SetValues, type Workout } from '../api';
-import { message, parseDate } from '../lib';
+import { effortText, message, parseDate, perSide } from '../lib';
+import { ExerciseSheet } from '../ExerciseSheet';
+import { InfoIcon, Sheet } from '../Sheet';
 import { SetFields, Timer } from './Fields';
 import { RestStrip, unlockSound, useWakeLock, type Rest } from './Rest';
 import {
@@ -108,7 +110,7 @@ function useUi(id: string): [Ui, (part: Partial<Ui>) => void] {
   return [ui, update];
 }
 
-type Sheet = { kind: 'none' } | { kind: 'list' } | { kind: 'cues'; slug: string } | { kind: 'finish'; left: number } | { kind: 'edit'; set: LoggedSet };
+type Open = { kind: 'none' } | { kind: 'list' } | { kind: 'how'; item: PlanItem } | { kind: 'finish'; left: number } | { kind: 'edit'; set: LoggedSet };
 
 /**
  * Earlier sets of an exercise, for "best yet": the server's bests, this phone's other workouts
@@ -127,7 +129,7 @@ function GymScreen({ workout, items, gym }: { workout: Workout; items: PlanItem[
   useWakeLock();
   const state = useGym();
   const [ui, setUi] = useUi(workout.id);
-  const [sheet, setSheet] = useState<Sheet>({ kind: 'none' });
+  const [sheet, setSheet] = useState<Open>({ kind: 'none' });
   const done = counts(workout.sets);
   const chosen = ui.slot !== null && items.some((i) => i.slot.id === ui.slot) ? ui.slot : null;
   const currentId = chosen ?? firstUp(items, done, ui.skipped);
@@ -239,7 +241,7 @@ function GymScreen({ workout, items, gym }: { workout: Workout; items: PlanItem[
           heading={heading}
           onLog={log}
           onEdit={(set) => setSheet({ kind: 'edit', set })}
-          onCues={() => setSheet({ kind: 'cues', slug: item.slot.exercise.slug })}
+          onHowTo={() => setSheet({ kind: 'how', item })}
           onSkipRest={() => setUi({ rest: null })}
           onMoreRest={() => setUi({ rest: ui.rest ? { ...ui.rest, seconds: ui.rest.seconds + 30, alerted: false } : null })}
           onAlerted={onAlerted}
@@ -270,9 +272,18 @@ function GymScreen({ workout, items, gym }: { workout: Workout; items: PlanItem[
           onClose={() => setSheet({ kind: 'none' })}
         />
       )}
-      {sheet.kind === 'cues' && <Cues gym={gym} slug={sheet.slug} onClose={() => setSheet({ kind: 'none' })} />}
+      {sheet.kind === 'how' && (
+        <ExerciseSheet
+          slug={sheet.item.slot.exercise.slug}
+          name={sheet.item.slot.exercise.name}
+          note={sheet.item.slot.note}
+          rir={sheet.item.rir}
+          allOut={sheet.item.allOut}
+          onClose={() => setSheet({ kind: 'none' })}
+        />
+      )}
       {sheet.kind === 'finish' && (
-        <Dialog title="Finish now?" onClose={() => setSheet({ kind: 'none' })}>
+        <Sheet title="Finish now?" onClose={() => setSheet({ kind: 'none' })}>
           <p>
             {sheet.left} set{sheet.left === 1 ? ' is' : 's are'} not logged.
           </p>
@@ -282,7 +293,7 @@ function GymScreen({ workout, items, gym }: { workout: Workout; items: PlanItem[
           <button type="button" className="button button--soft" onClick={() => setSheet({ kind: 'none' })}>
             Keep going
           </button>
-        </Dialog>
+        </Sheet>
       )}
       {sheet.kind === 'edit' && <EditSet set={sheet.set} workout={workout} items={items} gym={gym} onClose={() => setSheet({ kind: 'none' })} />}
     </main>
@@ -300,7 +311,7 @@ function Current({
   heading,
   onLog,
   onEdit,
-  onCues,
+  onHowTo,
   onSkipRest,
   onMoreRest,
   onAlerted,
@@ -314,7 +325,7 @@ function Current({
   heading: RefObject<HTMLHeadingElement | null>;
   onLog: (values: SetValues) => void;
   onEdit: (set: LoggedSet) => void;
-  onCues: () => void;
+  onHowTo: () => void;
   onSkipRest: () => void;
   onMoreRest: () => void;
   onAlerted: () => void;
@@ -330,28 +341,36 @@ function Current({
   const kind = exercise.kind;
   const finished = logged.length >= item.sets;
   const timed = isTimed(kind);
-  const askRir = asks(kind).reps && item.rir !== null && number >= item.sets;
+  // How many reps were left, on the last set: not after one taken all out.
+  const askRir = asks(kind).reps && item.rir !== null && number >= item.sets && !item.allOut;
+  const effort = effortText(item.rir);
+  const plan = [
+    targetText(item.sets, item.target, perSide(item.slot.note)),
+    effort && item.allOut ? `${effort}, last set all out` : item.allOut ? 'Last set all out' : effort,
+    item.slot.rest_seconds > 0 && item.sets > 1 ? `Rest ${restText(item.slot.rest_seconds)}` : null,
+  ].filter((part) => part !== null);
   const lastLine = last ? `${last.source === 'slot' ? 'Last time' : 'Last time you did this'}, ${shortDate(last.date)}` : null;
 
   return (
     <>
       <section className="exercise">
-        <p className="label">
-          Exercise {index + 1} of {count}
-          {item.group !== null && ` · Superset ${item.group}, ${item.place} of ${item.groupSize}`}
-        </p>
+        <div className="exercise-top">
+          <p className="label">
+            Exercise {index + 1} of {count}
+            {item.group !== null && ` · Superset ${item.group}, ${item.place} of ${item.groupSize}`}
+          </p>
+          <button type="button" className="how-to" onClick={onHowTo}>
+            <InfoIcon />
+            How to
+          </button>
+        </div>
         <h1 ref={heading} tabIndex={-1} className="exercise-name">
-          <button type="button" className="exercise-name-button" onClick={onCues}>
+          <button type="button" className="exercise-name-button" onClick={onHowTo}>
             {exercise.name}
-            <span className="visually-hidden">: form cues and steps</span>
+            <span className="visually-hidden">: how to do it</span>
           </button>
         </h1>
-        <ul className="target-chips">
-          <li>{targetText(item.sets, item.target)}</li>
-          {item.rir !== null && <li>{item.rir} in the tank</li>}
-          {item.slot.rest_seconds > 0 && item.sets > 1 && <li>Rest {restText(item.slot.rest_seconds)}</li>}
-        </ul>
-        {item.slot.note && <p className="small">{item.slot.note}</p>}
+        <p className="exercise-plan">{plan.join(' · ')}</p>
         {last && lastLine && (
           <p className="last-time">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -440,7 +459,14 @@ function NextSet({
   );
   const [error, setError] = useState<string | null>(null);
   const needsWeight = asks(kind).weight && values.weight === null;
-  const label = number > item.sets ? 'extra set' : number === item.sets && item.sets > 1 ? 'last set' : null;
+  const label =
+    number > item.sets
+      ? 'extra set'
+      : number === item.sets && item.allOut
+        ? 'last set, all out'
+        : number === item.sets && item.sets > 1
+          ? 'last set'
+          : null;
 
   const submit = (v: SetValues) => {
     const checked = clean(kind, v);
@@ -520,29 +546,6 @@ function UpNext({ items, from, done, skipped }: { items: PlanItem[]; from: numbe
 
 // Sheets
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    panel.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [onClose]);
-  return (
-    <div className="overlay" onClick={onClose}>
-      <div ref={panel} className="panel stack" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
-        <div className="panel-head">
-          <h2>{title}</h2>
-          <button type="button" className="button--text" onClick={onClose}>
-            Close
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function ExerciseList({
   items,
   current,
@@ -561,7 +564,7 @@ function ExerciseList({
   onClose: () => void;
 }) {
   return (
-    <Dialog title="Exercises" onClose={onClose}>
+    <Sheet title="Exercises" onClose={onClose}>
       <ul className="rows exercise-list">
         {items.map((i, n) => {
           const count = done.get(i.slot.id) ?? 0;
@@ -586,38 +589,7 @@ function ExerciseList({
           );
         })}
       </ul>
-    </Dialog>
-  );
-}
-
-function Cues({ gym, slug, onClose }: { gym: Gym; slug: string; onClose: () => void }) {
-  const exercise = gym.exercises[slug];
-  if (!exercise) {
-    return null;
-  }
-  return (
-    <Dialog title={exercise.name} onClose={onClose}>
-      {exercise.cues.length > 0 && (
-        <>
-          <h3 className="label">Form cues</h3>
-          <ul className="cues">
-            {exercise.cues.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {exercise.instructions.length > 0 && (
-        <>
-          <h3 className="label">Step by step</h3>
-          <ol className="steps">
-            {exercise.instructions.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
-        </>
-      )}
-    </Dialog>
+    </Sheet>
   );
 }
 
@@ -640,7 +612,7 @@ function EditSet({ set, workout, items, gym, onClose }: { set: LoggedSet; workou
     onClose();
   };
   return (
-    <Dialog title={`${exercise.name}, set ${set.set}`} onClose={onClose}>
+    <Sheet title={`${exercise.name}, set ${set.set}`} onClose={onClose}>
       <SetFields
         kind={exercise.kind}
         means={exercise.weight}
@@ -671,7 +643,7 @@ function EditSet({ set, workout, items, gym, onClose }: { set: LoggedSet; workou
       >
         Remove set {set.set}
       </button>
-    </Dialog>
+    </Sheet>
   );
 }
 

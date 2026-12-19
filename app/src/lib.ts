@@ -65,6 +65,23 @@ export function target(t: Target): string {
   }
 }
 
+/**
+ * "per side", "per leg" or "per arm", when the coach's note says the reps are counted that way.
+ * The note itself is one tap away, so the target says it.
+ */
+export function perSide(note: string | null): string | null {
+  const found = note?.match(/\b(?:per|for each|on each) (side|leg|arm)\b/i);
+  return found?.[1] ? `per ${found[1].toLowerCase()}` : null;
+}
+
+/** The effort in plain words: "Stop 2 reps short", "Stop 1 rep short", or "All out" at 0. */
+export function effortText(rir: number | null): string | null {
+  if (rir === null) {
+    return null;
+  }
+  return rir === 0 ? 'All out' : `Stop ${rir} rep${rir === 1 ? '' : 's'} short`;
+}
+
 export function duration(seconds: number): string {
   const nbsp = '\u00a0';
   if (seconds < 120) {

@@ -8,8 +8,13 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Yoked\Clock;
 use Yoked\Db\Db;
+use Yoked\Exercises\Category;
+use Yoked\Exercises\Equipment;
+use Yoked\Exercises\LoadType;
+use Yoked\Exercises\Pattern;
 use Yoked\Quiz\DayRule;
 use Yoked\Quiz\Experience;
+use Yoked\Quiz\Goal;
 use Yoked\Quiz\Questions;
 use Yoked\Quiz\Weekday;
 
@@ -374,14 +379,23 @@ final class Programs
         $answers = json_decode((string) $row['answers'], true);
         $answers = is_array($answers) ? $answers : [];
         $experience = Experience::tryFrom((string) ($answers['experience'] ?? '')) ?? Experience::Beginner;
+        $goal = Goal::tryFrom((string) ($answers['goal'] ?? ''));
         $start = $row['start_date'] === null ? null : new DateTimeImmutable((string) $row['start_date'], new DateTimeZone('UTC'));
 
         $sessions = [];
+        /** @var array<int, array{category: Category, pattern: Pattern, load: LoadType, equipment: list<Equipment>}> $kinds */
+        $kinds = [];
         foreach ($this->sessions($programId) as $session) {
             $estimate = [];
             $slots = [];
             foreach ($session['slots'] as $s) {
                 $unit = Unit::from((string) $s['target_unit']);
+                $kinds[(int) $s['id']] = [
+                    'category'  => Category::from((string) $s['category']),
+                    'pattern'   => Pattern::from((string) $s['pattern']),
+                    'load'      => LoadType::from((string) $s['load_type']),
+                    'equipment' => self::equipment((string) $s['equipment']),
+                ];
                 $estimate[] = [
                     'sets'     => (int) $s['sets'],
                     'unit'     => $unit,
@@ -438,7 +452,14 @@ final class Programs
                             $session['optional'] => ['sets' => $slot['sets'], 'min' => $target['min'], 'max' => $target['max']],
                             default => ['sets' => $week->sets($slot['sets']), 'min' => $target['min'], 'max' => $target['max']],
                         };
-                        $targets[] = ['slot_id' => $slot['id'], ...$planned, 'rir' => $week->rir($slot['rir'])];
+                        $kind = $kinds[$slot['id']];
+                        $targets[] = [
+                            'slot_id' => $slot['id'],
+                            ...$planned,
+                            'rir'     => Effort::rir($slot['rir'], $week, $kind['equipment']),
+                            // The last set goes to failure (machines and cables; see Effort).
+                            'all_out' => Effort::lastSetAllOut($goal, $week, $slot['rir'], $kind['category'], $kind['pattern'], $kind['load'], $kind['equipment']),
+                        ];
                     }
                 }
                 // The bonus session is in its one week only.
@@ -498,7 +519,7 @@ final class Programs
     {
         $sessions = $this->db->all('SELECT * FROM program_sessions WHERE program_id = ? ORDER BY position', [$programId]);
         $slots = $this->db->all(
-            'SELECT sl.*, e.slug, e.name AS exercise_name, e.category
+            'SELECT sl.*, e.slug, e.name AS exercise_name, e.category, e.pattern, e.load_type, e.equipment
              FROM program_slots sl
              JOIN program_sessions se ON se.id = sl.session_id
              JOIN exercises e ON e.id = sl.exercise_id
@@ -521,6 +542,27 @@ final class Programs
             'weekday'   => (int) $s['weekday'],
             'slots'     => $bySession[(int) $s['id']] ?? [],
         ], $sessions);
+    }
+
+    /**
+     * An exercise's equipment from its JSON column. Anything the app no longer knows is left out.
+     *
+     * @return list<Equipment>
+     */
+    private static function equipment(string $json): array
+    {
+        $values = json_decode($json, true);
+        if (!is_array($values)) {
+            return [];
+        }
+        $out = [];
+        foreach ($values as $value) {
+            $item = is_string($value) ? Equipment::tryFrom($value) : null;
+            if ($item !== null) {
+                $out[] = $item;
+            }
+        }
+        return $out;
     }
 
     /**

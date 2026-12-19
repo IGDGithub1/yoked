@@ -313,7 +313,15 @@ export type ProgramWeek = {
   starts_on: string | null;
   days: { session_id: number; date: string | null; workout: DayWorkout | null }[];
   /** Each slot this week: cardio days build towards the hardest week, so their targets change too. */
-  targets: { slot_id: number; sets: number; min: number; max: number; rir: number | null }[];
+  targets: {
+    slot_id: number;
+    sets: number;
+    min: number;
+    max: number;
+    rir: number | null;
+    /** The last set goes to failure (machines and cables). Missing from copies kept before it existed. */
+    all_out?: boolean;
+  }[];
 };
 
 /** A session's workout in one week, as the program shows it. */
@@ -412,7 +420,7 @@ export type SetValues = {
   reps: number | null;
   seconds: number | null;
   metres: number | null;
-  /** Reps left in the tank: 0 to 4, where 4 means 4 or more. */
+  /** Reps left at the end of the set: 0 to 4, where 4 means 4 or more. */
   rir: number | null;
 };
 

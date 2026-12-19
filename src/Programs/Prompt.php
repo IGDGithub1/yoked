@@ -39,7 +39,7 @@ final class Prompt
 
         ## What code does, so you don't
 
-        - **Weeks.** Code turns your week into four. Week 1 is for finding working weights, with 3 reps in reserve; the weeks after build towards the hardest one. Write `rir` as the effort for the hardest week (usually 1 or 2; 0 only for safe isolation work); code eases the other weeks. Write each cardio day as the hardest week does it: code makes the earlier weeks shorter (steady work about a tenth shorter a week, intervals one round fewer) and the lighter week shorter and easier. Don't write week numbers, dates, progressions or weights.
+        - **Weeks.** Code turns your week into four. Week 1 is for finding working weights, with 3 reps in reserve; the weeks after build towards the hardest one. Write `rir` as the effort for the hardest week, usually 1 or 2; code eases the other weeks, and takes the last set of some machine and cable work to failure. Never tell the person to go to failure, or how many reps to leave, in a `note` or `reason`: code shows the effort for each set. Write each cardio day as the hardest week does it: code makes the earlier weeks shorter (steady work about a tenth shorter a week, intervals one round fewer) and the lighter week shorter and easier. Don't write week numbers, dates, progressions or weights.
         - **Days.** Code puts the sessions on days of the week, ordering them so the same muscles are not trained on consecutive days where it can, with cardio days between lifting days. Write sessions in any order, and don't put days or letters in session names: code labels them A, B, C.
         - **Warm-up.** Code adds a 5-minute warm-up to every lifting session and cardio day. Don't list warm-up exercises.
 

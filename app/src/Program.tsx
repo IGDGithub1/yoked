@@ -22,13 +22,12 @@ import {
   addDays,
   currentWeek,
   DAY_NAMES,
-  duration,
   isoDate,
   longDate,
   message,
   mondayOf,
   parseDate,
-  target,
+  perSide,
   useFocusOnMount,
   useRoute,
   weekNumber,
@@ -40,6 +39,9 @@ import { programDay, Today } from './gym/Today';
 import { WorkoutRoute } from './gym/Workout';
 import { QaPreview } from './QaPreview';
 import { SaveStatus, waitingWords } from './gym/SaveStatus';
+import { targetText } from './gym/rules';
+import { EffortNote, ExerciseSheet } from './ExerciseSheet';
+import { InfoIcon, Sheet } from './Sheet';
 
 /**
  * Everything about the program once the quiz is done: making it, the draft, and the week,
@@ -578,6 +580,7 @@ function Active({
   }
   const start = program.start_date;
   const notStarted = start !== null && today < start;
+  const [about, setAbout] = useState(false);
 
   return (
     <>
@@ -596,16 +599,10 @@ function Active({
         ))}
       </nav>
       <section className="stack">
-        <div>
-          <h2 className="section-title">
-            Week {week.number}: {week.label}
-          </h2>
-          {week.starts_on && <p className="muted small">{weekRange(week.starts_on)}</p>}
-        </div>
-        <p>{week.note}</p>
-        {hasCardioDays(program) && <p className="muted small">Cardio days: {week.cardio_note}</p>}
+        <WeekLine week={week} onOpen={() => setAbout(true)} />
         <SessionList program={program} week={week} today={today} />
       </section>
+      {about && <WeekSheet program={program} week={week} kind="program" onClose={() => setAbout(false)} />}
       {program.rationale && (
         <details className="card">
           <summary>About this program</summary>
@@ -639,7 +636,7 @@ function SessionList({
   const over = week?.starts_on != null && today !== undefined && isoDate(addDays(parseDate(week.starts_on), 7)) <= today;
   return (
     <>
-      <p className="muted small">{weekSummary(program)}</p>
+      {everyWeek && <p className="muted small">{weekSummary(program)}</p>}
       <ul className="sessions">
         {shown.map((session) => {
           const date = dates.get(session.id) ?? null;
@@ -672,7 +669,8 @@ function SessionList({
                     {isToday && <span className="pill pill--inline">Today</span>}
                   </span>
                   <span className="muted small">
-                    {session.focus} · about {session.minutes} min
+                    {/* A started week keeps to the time: the focus is on the session's page. */}
+                    {started ? `About ${session.minutes} min` : `${session.focus} · about ${session.minutes} min`}
                   </span>
                   {workout?.status === 'finished' && (
                     <span className="session-status session-status--done">
@@ -726,12 +724,12 @@ function hasCardioDays(program: Program): boolean {
 function SessionView({ program, session, week: number }: { program: Program; session: ProgramSession; week: number }) {
   const week = program.weeks[number - 1] ?? program.weeks[0];
   const heading = useFocusOnMount();
+  const [sheet, setSheet] = useState<{ kind: 'week' } | { kind: 'exercise'; slot: ProgramSlot } | null>(null);
   if (!week) {
     return null;
   }
   const targets = new Map(week.targets.map((t) => [t.slot_id, t]));
   const date = week.days.find((d) => d.session_id === session.id)?.date ?? null;
-  const usesEffort = session.slots.some((slot) => targets.get(slot.id)?.rir != null);
   // The bonus is optional too, and can be a cardio session: check for it first.
   const bonus = session.only_week !== null;
   const easy = !bonus && session.kind === 'cardio' && session.optional;
@@ -767,20 +765,12 @@ function SessionView({ program, session, week: number }: { program: Program; ses
 
       {easy ? (
         // The same every week, and none of the lifting advice applies.
-        <p className="note">
-          <strong>Optional.</strong> An easy session for fitness and recovery on a day off from lifting. Skip it if
-          you need the rest.
-        </p>
+        <p className="muted">Optional: an easy session on a day off from lifting. Skip it if you need the rest.</p>
       ) : bonus ? (
         // In one week only, so no week tabs.
         <>
-          <p className="note">
-            <strong>Optional.</strong> An extra session for week {session.only_week}, your hardest, if you feel up to
-            it. Skip it if you need the rest.
-          </p>
-          {usesEffort && (
-            <p className="muted small">“3 in the tank” means stop the set when you could still do 3 more good reps.</p>
-          )}
+          <p className="muted">Optional: an extra session in your hardest week, if you feel up to it.</p>
+          <WeekLine week={week} onOpen={() => setSheet({ kind: 'week' })} />
         </>
       ) : (
         <>
@@ -796,28 +786,17 @@ function SessionView({ program, session, week: number }: { program: Program; ses
               </a>
             ))}
           </nav>
-          <p className="note">
-            <strong>{week.label}.</strong> {cardioDay ? week.cardio_note : week.note}
-          </p>
-          {usesEffort && (
-            <p className="muted small">“3 in the tank” means stop the set when you could still do 3 more good reps.</p>
-          )}
+          <WeekLine week={week} onOpen={() => setSheet({ kind: 'week' })} />
         </>
       )}
 
-      {startable && workout === null && (
-        <div className="stack">
-          {!easy && <p className="note">Warm up for about 5 minutes first: easy cardio, then a light set of your first exercise.</p>}
-          {week.number === 1 && !easy && (
-            <p className="note">
-              Week 1 finds your weights. Start light. If a set leaves more than 3 reps in the tank, add weight for the next
-              one.
-            </p>
-          )}
-        </div>
-      )}
-
       <ol className="slots">
+        {!easy && (
+          <li className="slot slot--warm-up">
+            <span className="slot-title">Warm-up · about 5 min</span>
+            <p className="muted small">Easy cardio, then a light set of your first exercise.</p>
+          </li>
+        )}
         {session.slots.map((slot) => {
           const planned = targets.get(slot.id);
           return (
@@ -826,7 +805,7 @@ function SessionView({ program, session, week: number }: { program: Program; ses
               slot={slot}
               sets={planned?.sets ?? slot.sets}
               target={planned ? { ...slot.target, min: planned.min, max: planned.max } : slot.target}
-              rir={planned?.rir ?? null}
+              onOpen={() => setSheet({ kind: 'exercise', slot })}
             />
           );
         })}
@@ -851,27 +830,86 @@ function SessionView({ program, session, week: number }: { program: Program; ses
           )}
         </div>
       )}
+
+      {sheet?.kind === 'week' && (
+        <WeekSheet program={program} week={week} kind={cardioDay ? 'cardio' : 'lifting'} session={session} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.kind === 'exercise' && (
+        <ExerciseSheet slug={sheet.slot.exercise.slug} name={sheet.slot.exercise.name} note={sheet.slot.note} onClose={() => setSheet(null)} />
+      )}
     </main>
   );
 }
 
-function SlotRow({ slot, sets, target: goal, rir }: { slot: ProgramSlot; sets: number; target: Target; rir: number | null }) {
-  const details = [
-    sets === 1 && goal.unit !== 'reps' ? target(goal) : `${sets} × ${target(goal)}`,
-    rir === null ? null : `${rir} in the tank`,
-    sets > 1 || slot.superset !== null ? `rest ${duration(slot.rest_seconds)}` : null,
-  ].filter((part) => part !== null);
+/** "Week 2: Build", with an i: what the week asks for is in a sheet. */
+function WeekLine({ week, onOpen }: { week: ProgramWeek; onOpen: () => void }) {
+  return (
+    <button type="button" className="week-line" onClick={onOpen}>
+      <span className="week-line-text">
+        <span className="section-title">
+          Week {week.number}: {week.label}
+        </span>
+        {week.starts_on && <span className="muted small">{weekRange(week.starts_on)}</span>}
+      </span>
+      <InfoIcon />
+      <span className="visually-hidden">: what this week asks for</span>
+    </button>
+  );
+}
 
+/**
+ * What a week asks for, read once and then out of the way: the week's note, what the effort
+ * words mean, and, on the home screen, how the week is laid out.
+ */
+function WeekSheet({
+  program,
+  week,
+  kind,
+  session,
+  onClose,
+}: {
+  program: Program;
+  week: ProgramWeek;
+  /** A lifting session's page, a cardio day's page, or the program's week on the home screen. */
+  kind: 'lifting' | 'cardio' | 'program';
+  session?: ProgramSession;
+  onClose: () => void;
+}) {
+  const slots = new Set((session ? session.slots : program.sessions.flatMap((s) => s.slots)).map((s) => s.id));
+  const targets = week.targets.filter((t) => slots.has(t.slot_id));
+  const rir = targets.find((t) => t.rir !== null)?.rir ?? null;
+  const allOut = targets.some((t) => t.all_out === true);
+  return (
+    <Sheet title={`Week ${week.number}: ${week.label}`} onClose={onClose}>
+      <p>{kind === 'cardio' ? week.cardio_note : week.note}</p>
+      {kind === 'program' && hasCardioDays(program) && <p>Cardio days: {week.cardio_note}</p>}
+      {week.number === 1 && kind !== 'cardio' && (
+        <p>Week 1 finds your weights. Start light. If a set leaves more than 3 reps to spare, add weight for the next one.</p>
+      )}
+      {kind !== 'cardio' && <EffortNote rir={rir} allOut={allOut} some />}
+      {kind === 'program' && (
+        <section className="stack-s">
+          <h3 className="label">This week</h3>
+          <p>{weekSummary(program)}</p>
+          <p>Missed a day? Any session can be done on any day of its week.</p>
+        </section>
+      )}
+    </Sheet>
+  );
+}
+
+/** An exercise: what to do, and why it is here. How it is done is in a sheet. */
+function SlotRow({ slot, sets, target: goal, onOpen }: { slot: ProgramSlot; sets: number; target: Target; onOpen: () => void }) {
   return (
     <li className={slot.superset ? 'slot slot--superset' : 'slot'}>
       <div className="slot-head">
-        <a className="slot-name" href={`#/exercise/${slot.exercise.slug}`}>
+        <button type="button" className="slot-name" onClick={onOpen}>
           {slot.exercise.name}
-        </a>
+          <span className="visually-hidden">: how to do it</span>
+        </button>
         {slot.superset && <span className="pill">Superset {slot.superset}</span>}
       </div>
-      <p className="slot-prescription">{details.join(' · ')}</p>
-      {slot.note && <p>{slot.note}</p>}
+      <p className="slot-prescription">{targetText(sets, goal, perSide(slot.note))}</p>
       <p className="muted small">{slot.reason}</p>
     </li>
   );

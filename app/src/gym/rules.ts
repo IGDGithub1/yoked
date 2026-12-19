@@ -263,9 +263,9 @@ export function setsText(kind: SetKind, sets: SetValues[], units: WeightUnit): s
 }
 
 /** "3 × 8–10 reps", "45 s", "3 × 20:00". */
-export function targetText(sets: number, t: Target): string {
-  // The program screen's wording, so the two read the same.
-  const what = t.unit === 'reps' ? `${target(t)} reps` : target(t);
+/** "3 × 8–12 reps", "2 × 6–8 reps per side", "20–30 min": the program screen's wording too. */
+export function targetText(sets: number, t: Target, per: string | null = null): string {
+  const what = (t.unit === 'reps' ? `${target(t)} reps` : target(t)) + (per ? ` ${per}` : '');
   return sets === 1 && t.unit !== 'reps' ? what : `${sets} × ${what}`;
 }
 
@@ -310,6 +310,8 @@ export type PlanItem = {
   sets: number;
   target: Target;
   rir: number | null;
+  /** The last set goes to failure. */
+  allOut: boolean;
   /** Superset letter, and this exercise's place in it ("1 of 2"). */
   group: string | null;
   place: number;
@@ -326,6 +328,7 @@ export function plan(session: ProgramSession, week: ProgramWeek | undefined): Pl
       sets: planned?.sets ?? slot.sets,
       target: planned ? { ...slot.target, min: planned.min, max: planned.max } : slot.target,
       rir: planned?.rir ?? null,
+      allOut: planned?.all_out ?? false,
       group: slot.superset,
       place: members.findIndex((s) => s.id === slot.id) + 1,
       groupSize: members.length,

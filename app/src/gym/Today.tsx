@@ -164,7 +164,6 @@ export function Today({
               </li>
             ))}
           </ul>
-          <p className="muted small">Missed a day? Any session can be done on any day of its week.</p>
         </section>
       )}
     </>
