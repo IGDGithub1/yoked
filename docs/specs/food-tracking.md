@@ -218,12 +218,13 @@ On dev, December 19, 2026, the same day as batches 1 and 2.
   same `BarcodeDetector` the browsers have (`barcode-detector`, MIT). `food/zxing.ts` is loaded
   only when Scan opens on a browser without a reader of its own, or with one that cannot read
   food barcodes (Android without Google Play services). Chrome on Android keeps its own.
-- **Served by Yoked, never a CDN.** The `.wasm` file (959 KB, about 420 KB compressed) is part of
-  the build, under `/assets/` with a hashed name; `.htaccess` gives it the type browsers need to
-  compile it as it downloads, caches it like the other built files, and compresses it where
-  Apache serves it. The service worker keeps it after the first scan. barcode-detector carries
-  its own copy of the code that loads the `.wasm`, made for one version of it, so the build stops
-  if the two packages disagree (`vite.config.ts`): upgrade them together.
+- **Served by Yoked, never a CDN.** The `.wasm` file (959 KB) is part of the build, under
+  `/assets/` with a hashed name; `.htaccess` gives it the type browsers need to compile it as it
+  downloads, and caches it like the other built files. The host does not compress it (checked on
+  dev), so an iPhone's first scan downloads about 1 MB; after that the browser and the service
+  worker keep it. barcode-detector carries its own copy of the code that loads the `.wasm`, made
+  for one version of it, so the build stops if the two packages disagree (`vite.config.ts`):
+  upgrade them together.
 - **The camera and the reader start together,** since on the iPhone the reader is a download. If
   it does not load (no signal the first time): "The scanner did not load. Type the number under
   the barcode instead." Scanning needs a signal for the lookup in any case.

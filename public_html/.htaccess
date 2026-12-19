@@ -41,10 +41,6 @@ Options -Indexes
     AddType application/wasm .wasm
 </IfModule>
 
-<IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE application/wasm
-</IfModule>
-
 # No dotfiles over HTTP.
 <FilesMatch "^\.">
     Require all denied
