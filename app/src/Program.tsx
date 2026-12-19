@@ -37,8 +37,7 @@ import { YourSets } from './gym/History';
 import { load as loadGym, start as startWorkout, dayWorkout, useGym } from './gym/store';
 import { programDay, Today } from './gym/Today';
 import { WorkoutRoute } from './gym/Workout';
-import { QaPreview } from './QaPreview';
-import { SaveStatus, waitingWords } from './gym/SaveStatus';
+import { SaveStatus } from './gym/SaveStatus';
 import { targetText } from './gym/rules';
 import { EffortNote, ExerciseSheet } from './ExerciseSheet';
 import { InfoIcon, Sheet } from './Sheet';
@@ -63,10 +62,11 @@ type Props = {
   user: User;
   quiz: Quiz;
   onChangeAnswers: () => void;
-  onSignOut: () => void;
+  /** A nudge to finish the profile, for accounts made before it existed. */
+  nudge: ReactNode;
 };
 
-export function ProgramArea({ user, quiz, onChangeAnswers, onSignOut }: Props) {
+export function ProgramArea({ user, quiz, onChangeAnswers, nudge }: Props) {
   const route = useRoute();
   const [current, setCurrent] = useState<CurrentProgram | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -177,7 +177,7 @@ export function ProgramArea({ user, quiz, onChangeAnswers, onSignOut }: Props) {
       week={view === 'week' ? weekNumber(id, program) : null}
       onChange={setCurrent}
       onChangeAnswers={onChangeAnswers}
-      onSignOut={onSignOut}
+      nudge={nudge}
     />
   );
 }
@@ -189,7 +189,7 @@ function Home({
   week,
   onChange,
   onChangeAnswers,
-  onSignOut,
+  nudge,
 }: {
   user: User;
   quiz: Quiz;
@@ -197,15 +197,11 @@ function Home({
   week: number | null;
   onChange: (current: CurrentProgram) => void;
   onChangeAnswers: () => void;
-  onSignOut: () => void;
+  nudge: ReactNode;
 }) {
   const { program, failure } = current;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { queue } = useGym();
-  const [leaving, setLeaving] = useState(false);
-  // Changes not sent yet are kept, but signing out should not be how anyone finds that out.
-  const signOut = () => (queue.length > 0 ? setLeaving(true) : onSignOut());
 
   const make = async () => {
     setBusy(true);
@@ -240,6 +236,8 @@ function Home({
     body = <Active program={program} week={week} onChange={onChange} onNewProgram={onChangeAnswers} />;
   }
 
+  // Signing out, the training answers and New program are on the You tab, so this screen is
+  // only training.
   return (
     <main className="page">
       <header className="home-header">
@@ -247,55 +245,10 @@ function Home({
           <p className="eyebrow">Your program</p>
           <h1>Hi, {user.display_name}</h1>
         </div>
-        <button type="button" className="button--text" onClick={signOut}>
-          Sign out
-        </button>
       </header>
-      {leaving && queue.length > 0 && (
-        <div className="note signing-out" role="alert">
-          <p>
-            {waitingWords(queue)} on this phone have not been sent yet. If you sign out, they wait here
-            and are sent the next time you sign in as {user.email}.
-          </p>
-          <button type="button" className="button" onClick={() => setLeaving(false)}>
-            Stay signed in
-          </button>
-          <button type="button" className="button button--soft" onClick={onSignOut}>
-            Sign out anyway
-          </button>
-        </div>
-      )}
       <SaveStatus />
+      {nudge}
       {body}
-      {program !== null && program.status !== 'generating' && (
-        <section className="card stack">
-          <h2>Your answers</h2>
-          <p className="muted">{summary(quiz)}</p>
-          {failure !== null && !failure.revision && (
-            <p className="alert" role="alert">
-              {failure.message}
-            </p>
-          )}
-          {error !== null && (
-            <p className="alert" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="row-actions">
-            <button type="button" className="button button--soft" onClick={onChangeAnswers}>
-              Change answers
-            </button>
-            <button type="button" className="button button--soft" onClick={make} disabled={busy}>
-              {busy ? 'Starting…' : failure !== null && !failure.revision ? 'Try again' : 'New program'}
-            </button>
-          </div>
-          <p className="muted small">
-            A new program is made from your answers as they are now. Your current one stays until you start the new
-            one.
-          </p>
-        </section>
-      )}
-      {program !== null && program.status !== 'generating' && <QaPreview email={user.email} />}
     </main>
   );
 }
@@ -1016,7 +969,7 @@ function ExerciseView({ slug }: { slug: string }) {
   );
 }
 
-function summary(quiz: Quiz): string {
+export function summary(quiz: Quiz): string {
   const label = (id: string, value: Answer | undefined) =>
     quiz.questions.find((q) => q.id === id)?.options.find((o) => o.value === value)?.label;
   return [

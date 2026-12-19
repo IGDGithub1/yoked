@@ -27,6 +27,8 @@ export type SessionState = {
   csrf: string;
   /** The preview, on dev only: null (or absent) elsewhere. */
   qa?: Qa | null;
+  /** Whether the profile is filled in; null when signed out, absent from servers before it. */
+  profile?: { complete: boolean } | null;
 };
 
 export type Qa = { demo: boolean; can_leave: boolean };
@@ -201,7 +203,12 @@ export type QuestionType =
   | 'equipment'
   | 'limitations'
   | 'exercises'
-  | 'text';
+  | 'text'
+  // The profile's: a year, a height in cm, a weight in kg, and how macros are set.
+  | 'year'
+  | 'height'
+  | 'weight'
+  | 'macros';
 
 /** `hint` is a one-line description, shown under the label. */
 export type Option = { value: string | number; label: string; hint?: string };
@@ -221,12 +228,23 @@ export type Question = {
   /** Weekdays only: how strictly to keep to the days picked, and the rule to start from. */
   rules?: Option[];
   default_rule?: string;
+  /** Year, height and weight: the range, in years, cm or kg. */
+  min?: number;
+  /** A target weight: the label for having none. */
+  none_label?: string;
+  /** How fast: percent of body weight a week, for each pace, losing and gaining. */
+  rates?: Record<string, { lose: number; gain: number }>;
+  /** Own macros: what each number may be. */
+  limits?: Record<MacroKey, [number, number]>;
 };
 
 export type Limitations = { areas: string[]; note: string };
 /** No days picked means any day works. */
 export type TrainingDays = { days: string[]; rule: string };
-export type Answer = string | number | (string | number)[] | Limitations | TrainingDays;
+export type MacroKey = 'calories' | 'protein' | 'carbs' | 'fat';
+export type Macros = Record<MacroKey, number>;
+export type MacrosAnswer = { style: string; own?: Partial<Macros> };
+export type Answer = string | number | (string | number)[] | Limitations | TrainingDays | MacrosAnswer;
 export type Answers = Partial<Record<string, Answer>>;
 
 export type QuizExercise = { slug: string; name: string; aliases: string[]; equipment: string[] };
@@ -236,6 +254,8 @@ export type QuizState = {
   /** Required questions still unanswered, in order. */
   missing: string[];
   complete: boolean;
+  /** Questions not asked, given the other answers. */
+  skipped?: string[];
 };
 
 export type Quiz = QuizState & {
@@ -251,6 +271,37 @@ export function getQuiz(): Promise<Quiz> {
 /** Save some answers. null clears one. A rejected save throws an ApiError with `fields`. */
 export function saveQuiz(answers: Record<string, Answer | null>): Promise<QuizState> {
   return send<QuizState>('PUT', 'quiz', { answers });
+}
+
+// The profile: the same kind of questions, with targets worked out from the answers.
+
+export type Targets = Macros & {
+  style: string;
+  /** What the person burns at rest and in a day, in kcal. */
+  resting: number;
+  daily: number;
+  /** Expected change in weight a week at these calories, in kg: negative when losing. */
+  kg_per_week: number;
+};
+
+export type ProfileState = QuizState & {
+  skipped: string[];
+  /** Null until the profile is complete. */
+  targets: Targets | null;
+};
+
+export type Profile = ProfileState & {
+  version: number;
+  questions: Question[];
+};
+
+export function getProfile(): Promise<Profile> {
+  return send<Profile>('GET', 'profile');
+}
+
+/** Save some answers. null clears one. Heights in cm, weights in kg. */
+export function saveProfile(answers: Record<string, Answer | null>): Promise<Profile> {
+  return send<Profile>('PUT', 'profile', { answers });
 }
 
 /** The message for one question from a rejected save, if there is one. */

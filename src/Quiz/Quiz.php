@@ -15,7 +15,8 @@ use Yoked\Db\Db;
  * exercise library may have changed since: an answer that no longer fits is dropped (an
  * exercise that left the list drops out of its list), and the quiz asks again.
  *
- * The weight unit is the exception to "stored with the answers": it belongs to the account.
+ * The weight unit is no longer a quiz question (the profile asks it), but a save that still
+ * sends one, from an app opened before that change, sets it on the account as before.
  */
 final class Quiz
 {
@@ -36,7 +37,7 @@ final class Quiz
     public function answers(int $userId): array
     {
         $stored = $this->db->value('SELECT answers FROM quiz_answers WHERE user_id = ?', [$userId]);
-        return $this->withUnits($userId, $this->clean(self::decode($stored)));
+        return $this->clean(self::decode($stored));
     }
 
     /**
@@ -62,6 +63,13 @@ final class Quiz
             $errors = [];
             $units = null;
             foreach ($input as $id => $value) {
+                if ($id === 'units') {
+                    $units = is_string($value) ? WeightUnit::tryFrom($value) : null;
+                    if ($units === null) {
+                        $errors['units'] = 'Choose one of the options.';
+                    }
+                    continue;
+                }
                 $question = Questions::find((string) $id);
                 if ($question === null) {
                     $errors[(string) $id] = 'There is no such question. Reload the app and try again.';
@@ -77,9 +85,7 @@ final class Quiz
                     $errors[$question->id] = $e->getMessage();
                     continue;
                 }
-                if ($question->id === 'units') {
-                    $units = WeightUnit::from((string) $clean);
-                } elseif ($clean === '') {
+                if ($clean === '') {
                     unset($answers[$question->id]);
                 } else {
                     $answers[$question->id] = $clean;
@@ -102,7 +108,6 @@ final class Quiz
                 throw new InvalidAnswers($errors);
             }
 
-            unset($answers['units']);
             $this->db->run(
                 'UPDATE quiz_answers SET version = ?, answers = ? WHERE user_id = ?',
                 [Questions::VERSION, json_encode($answers === [] ? new \stdClass() : $answers, JSON_THROW_ON_ERROR), $userId],
@@ -203,7 +208,7 @@ final class Quiz
     {
         $answers = [];
         foreach (Questions::all() as $question) {
-            if ($question->id === 'units' || !array_key_exists($question->id, $stored)) {
+            if (!array_key_exists($question->id, $stored)) {
                 continue;
             }
             try {
@@ -216,26 +221,6 @@ final class Quiz
             unset($answers['favourite_exercises']);
         }
         return $answers;
-    }
-
-    /**
-     * @param array<string, mixed> $answers
-     * @return array<string, mixed>
-     */
-    private function withUnits(int $userId, array $answers): array
-    {
-        $user = $this->users->find($userId);
-        $units = WeightUnit::fromSystem((string) ($user['units'] ?? 'imperial'))->value;
-
-        $ordered = [];
-        foreach (Questions::all() as $question) {
-            if ($question->id === 'units') {
-                $ordered['units'] = $units;
-            } elseif (array_key_exists($question->id, $answers)) {
-                $ordered[$question->id] = $answers[$question->id];
-            }
-        }
-        return $ordered;
     }
 
     /**
@@ -253,6 +238,8 @@ final class Quiz
             QuestionType::Limitations => $this->limitations($question, $value),
             QuestionType::Exercises   => $this->exerciseList($question, $value, $strict),
             QuestionType::Text        => self::text($value, $question->maxLength ?? Questions::NOTES_LENGTH),
+            QuestionType::Year, QuestionType::Height, QuestionType::Weight, QuestionType::Macros
+                => throw new \LogicException("The quiz has no {$question->type->value} questions."),
         };
     }
 
@@ -372,7 +359,7 @@ final class Quiz
     }
 
     /** Free text: newlines kept, other control characters removed, trimmed, length checked. */
-    private static function text(mixed $value, int $maxLength): string
+    public static function text(mixed $value, int $maxLength): string
     {
         if (!is_string($value)) {
             throw new InvalidAnswer('Type your answer as text.');

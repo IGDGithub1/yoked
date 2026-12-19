@@ -1,7 +1,7 @@
 # Your profile
 
-**Status: draft, waiting on the owner's answers** to the questions at the end. Written December
-2026. The owner asked for it before food tracking: "We'll need some basic questions in the
+**Status: approved and built** (see "Built" at the end); on dev for the owner to fill in. Written
+December 2026. The owner asked for it before food tracking: "We'll need some basic questions in the
 onboarding of new users (current weight, target weight, macro goals, dietary restrictions, etc).
 These will help with targets and goals for nutrition as this side of the app grows. We won't be
 hooking into everything yet, but building the groundwork for future features."
@@ -77,8 +77,10 @@ typed.
 - **Daily calories** = resting × activity. Activity starts at 1.2 for mostly sitting, 1.3 on
   their feet some of the day, 1.45 most of the day; each training day a week in the training quiz
   adds 0.05 (4 days: + 0.2).
-- **The goal:** losing gently − 10 %, steadily − 20 %; keeping 0; gaining gently + 10 %, steadily
-  + 15 %. Never below resting calories.
+- **The goal:** a share of body weight a week, at 7,700 kcal a kilogram, taken off or added to
+  the daily calories. Losing gently 0.25 % a week, steadily 0.5 %; gaining gently 0.15 %,
+  steadily 0.3 %; keeping 0. Never below resting calories. (The draft took a share of the
+  calories instead; see "Built".)
 - **Protein**, from a reference weight (their weight, or the weight at a BMI of 27 for their
   height if that is lower, so a high body weight does not ask for more protein than anyone
   needs): balanced and lower carb, 1.8 g per kg, 2.0 when losing; higher protein, 2.2.
@@ -90,9 +92,11 @@ typed.
 - Calories round to the nearest 10 first; protein and fat are worked out from them and round to
   the nearest 5 g; carbs are what the rounded figures leave, rounded to 5 g. Fibre has no target.
 
-An example, worked by hand: male, 45, 180 cm, 90 kg, mostly sitting, training 4 days, gaining
-gently, balanced. Resting 1,805; daily 2,527; goal 2,780 kcal. Reference weight 87.5 kg (BMI 27),
-protein 155 g (157.5); fat 95 g (92.7); carbs 325 g (what is left: 326.3).
+An example, worked by hand and in `tests/TargetsTest.php`: male, 45, 180 cm, 90 kg, mostly
+sitting, training 4 days, gaining gently, balanced. Resting 1,805; daily 1,805 × 1.4 = 2,527;
+gaining 0.15 % of 90 kg a week is 148.5 kcal a day, so 2,680 kcal (about 0.14 kg a week).
+Reference weight 87.5 kg (BMI 27), protein 155 g (157.5); fat 90 g (89.3); carbs 315 g (what is
+left: 312.5).
 
 ## The flow
 
@@ -132,8 +136,8 @@ One migration, additive:
 
 - `GET /api/profile`: the questions, the answers, what is missing, and the targets.
 - `PUT /api/profile`: saves answers, checked like the quiz's; "weight now" saves today's body
-  weight. Answers 422 with a message per question when something is wrong.
-- `PUT /api/profile/targets`: own numbers, or back to worked out.
+  weight. Answers 400 with a message per question when something is wrong, as the quiz does.
+  Own numbers are the macros answer, so they are saved here too.
 - The session says whether the profile is complete, so the app knows to ask.
 
 ## Testing
@@ -151,16 +155,48 @@ One migration, additive:
 One batch: the server and its tests, then the screens (the questions, the You tab, the bar), then
 onto dev for the owner to fill in. Food tracking (F1) follows.
 
-## Questions for the owner
+## Decisions
 
-1. **The questions.** Anything to add or drop? Meals a day, eating windows, cooking time and
-   budget belong with meal prep, so they are left out for now. *Recommended: the 13 above.*
-2. **Units move** from the training quiz to the profile. *Recommended: yes.*
-3. **The You tab** takes the profile, targets, training answers, New program and Sign out, so the
-   Training screen keeps only training. *Recommended: yes.*
-4. **Accounts that exist** get a quiet card until the profile is done, and Food asks for it
-   first; training is never held up. *Recommended: yes.*
-5. **Macro styles:** Balanced, Higher protein, Lower carb, My own numbers. No keto preset while
-   carbs are counted as total. *Recommended: these four.*
-6. **The bar:** icons with short labels under them. Or icons alone, if you prefer the cleaner
-   look. *Recommended: with labels.*
+The owner's answer to the six questions (December 2026): "go with your suggestions on all six".
+
+1. **The questions:** the 13 above. Meals a day, eating windows, cooking time and budget wait for
+   meal prep.
+2. **Units move** from the training quiz to the profile; the quiz has 13 questions.
+3. **The You tab** takes the profile, the targets, the training answers, New program and Sign
+   out; the Training screen keeps only training.
+4. **Accounts that exist** get a quiet "Finish your profile" row; Food asks for the profile
+   first; training is never held up.
+5. **Macro styles:** Balanced, Higher protein, Lower carb, My own numbers. No keto preset.
+6. **The bar:** icons with short labels under them.
+
+## Built
+
+On the branch, December 2026. Where the code differs from the plan above:
+
+- **The goal is a share of body weight a week**, not a share of the calories. A share of the
+  calories gave the same deficit to someone of 60 kg and someone of 120 kg; a share of body
+  weight is how fast someone actually loses or gains, and it lets the pace question say what it
+  means in their own numbers ("Losing about 1 lb a week"). The worked example above uses it.
+- **No `PUT /api/profile/targets`.** Own numbers are the answer to the macros question, saved
+  with `PUT /api/profile` like any other answer; "Work them out again" is choosing a worked-out
+  style there. The You tab's **Change targets** opens that question.
+- **400, not 422,** for a refused save, the same as the quiz.
+- **Answers:** `src/Profile/` holds the questions (`ProfileQuestions`), their checks and saving
+  (`Profile`), body weights (`BodyWeights`: one a day on the person's own calendar; a weight
+  entered earlier never replaces a later one, for phones sending late) and the targets
+  (`Targets`). The quiz's question parts are reused, with four new kinds: year, height, weight
+  and macros. Heights are stored in cm and weights in kg; the app converts.
+- **The questions skip "How fast?"** when there is no target, or the target is within 1 kg; the
+  server says which questions are skipped, and the count on screen leaves them out.
+- **The app:** the quiz's screens now run any list of questions (`app/src/Quiz.tsx`), with the
+  profile's inputs in `app/src/ProfileInputs.tsx` and unit conversions in `app/src/units.ts`.
+  Own numbers start from the worked-out targets, and the screen adds up the macros and offers
+  **Use N kcal** when they do not match the calories. The You and Food tabs and the bar are in
+  `app/src/You.tsx`. Targets show with an ⓘ that explains, in sentences, how they were set.
+- **The training quiz still accepts a units answer** from an app opened before the change, and
+  saves it to the account.
+- **The dev preview** (the demo account) moved with Sign out to the bottom of the You tab.
+- **Checked:** `tests/ProfileTest.php` (endpoints), `tests/TargetsTest.php` (the rules, each
+  worked by hand), the quiz and demo tests, the offline tests (Sign out from the You tab; an
+  account with no profile trains as before), and a walk through both kinds of account at 320 and
+  390 px.

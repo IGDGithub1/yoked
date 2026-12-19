@@ -30,9 +30,11 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   sheets). Next: the owner trains with it on dev, from the program that starts Monday, Dec 21.
   The owner trains on Android and the second user on iPhone; test both.
 - Food runs in tandem with training (`docs/PRINCIPLES.md`, "The plan"): when training waits on
-  the users, work moves to food. Next there: the profile (`docs/specs/profile.md`, a draft with
-  questions for the owner), then food tracking (`docs/specs/food-tracking.md`, approved). What
-  the owner finds while training is fixed first.
+  the users, work moves to food. The profile (`docs/specs/profile.md`, approved) is built and on
+  dev: the questions a new account answers first, a nudge for existing accounts, targets worked
+  out by code, and a bottom bar with Training, Food and You. Next: the owner fills it in and
+  checks the targets; then food tracking (`docs/specs/food-tracking.md`, approved). What the
+  owner finds while training is fixed first.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
@@ -74,6 +76,7 @@ src/Auth/ src/Security/  accounts, remember-me tokens, CSRF, rate limits
 src/Db/                  Db (thin PDO wrapper), Migrator
 src/Exercises/           exercise vocabularies (enums), seed file checks, the Seeder
 src/Quiz/                the training quiz: questions, answer vocabularies (enums), checks
+src/Profile/             the profile: questions, answers, body weights, Targets (calories and macros)
 src/Ai/                  the Claude client (interface, SDK implementation, CallLog to ai_calls)
 src/Programs/            candidates, rules, prompt, validator, schedule, weeks, the Generator
 src/Workouts/            logging: set kinds and checks, bests, Sync (changes from the phone), gym data
@@ -86,6 +89,8 @@ tests/e2e/setup.php      the offline tests' database and people
 app/src/                 the React app; api.ts is the only place that calls the server
 app/src/storage.ts       the phone's storage (IndexedDB): copies of answers, the queue, workouts
 app/src/gym/             gym mode: Today, the gym screen, rest timer, logging rules, the store
+app/src/Quiz.tsx         one question a screen, for the training quiz and the profile
+app/src/You.tsx          the You and Food tabs and the bottom bar
 app/e2e/                 Playwright tests: logging with no signal, two tabs, an expired sign-in
 database/seed/           exercises.json, the library's source of truth, and its README (fields, cleanup)
 ```

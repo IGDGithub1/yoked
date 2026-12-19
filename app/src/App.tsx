@@ -1,19 +1,25 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ApiError,
+  getProfile,
   getQuiz,
   getSession,
+  saveProfile,
+  saveQuiz,
   signIn,
   signOut,
   updateAccount,
+  type Profile,
   type Quiz,
   type User,
 } from './api';
 import iconUrl from './icons/icon.svg';
 import { SIGN_IN_AGAIN } from './gym/SaveStatus';
 import { close as closeGym, open as openGym } from './gym/store';
+import { useRoute } from './lib';
 import { ProgramArea } from './Program';
 import { QuizFlow, startingQuestion } from './Quiz';
+import { FinishProfile, FoodTab, TabBar, YouTab, profileSection, type Tab } from './You';
 
 type State =
   | { kind: 'loading' }
@@ -145,13 +151,19 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
 }
 
 /**
- * Everything after sign-in. The quiz comes first; once it is complete, the program.
+ * Everything after sign-in. A new account answers the profile, then the training quiz, then
+ * gets its program. After that the bar moves between Training, Food and You.
  */
 function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: () => void }) {
   const [user, setUser] = useState(signedIn);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+  // The profile never holds up training: with no signal and no copy on the phone, it waits.
+  const [profile, setProfile] = useState<Profile | 'unavailable' | null>(null);
   const [editing, setEditing] = useState(false);
+  /** The profile's questions, open at this one. */
+  const [profileAt, setProfileAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const route = useRoute();
 
   // What the phone kept for this account: open workouts and changes still to send.
   useEffect(() => {
@@ -175,6 +187,9 @@ function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: ()
     getQuiz()
       .then(setQuiz)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Something went wrong.'));
+    getProfile()
+      .then(setProfile)
+      .catch(() => setProfile('unavailable'));
   };
   useEffect(load, []);
 
@@ -190,18 +205,55 @@ function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: ()
       </main>
     );
   }
-  if (!quiz) {
+  if (!quiz || (profile === null && !quiz.complete)) {
     return <main className="page" aria-busy="true" />;
+  }
+
+  const loaded = profile !== null && profile !== 'unavailable' ? profile : null;
+  // A new account starts with the profile; one made before it existed gets a nudge instead.
+  const newcomer = !quiz.complete && loaded !== null && !loaded.complete;
+  if (loaded !== null && (newcomer || profileAt !== null)) {
+    const done = (saved: Profile) => {
+      setProfile(saved);
+      setProfileAt(null);
+      setUser({ ...user, units: saved.answers.units === 'kg' ? 'metric' : 'imperial' });
+    };
+    // Keyed, so the profile and the quiz never share a screen's state, and each Change starts
+    // where it was opened.
+    return (
+      <QuizFlow
+        key={`profile-${profileAt ?? 'start'}`}
+        questions={loaded.questions}
+        initial={loaded}
+        save={saveProfile}
+        start={profileAt ?? startingQuestion(loaded.questions, loaded)}
+        lead={newcomer ? 'A few questions about you. They set your food targets, and help your coach.' : undefined}
+        section={profileSection}
+        onFinished={(saved) => {
+          done(saved);
+          if (!newcomer) {
+            window.location.hash = '#/you';
+          }
+        }}
+        onClose={newcomer ? undefined : done}
+      />
+    );
   }
   if (!quiz.complete || editing) {
     const done = (state: Pick<Quiz, 'answers' | 'missing' | 'complete'>) => {
       setQuiz({ ...quiz, ...state });
       setEditing(false);
     };
+    const fresh = Object.keys(quiz.answers).length === 0;
     return (
       <QuizFlow
-        quiz={quiz}
-        start={quiz.complete ? 0 : startingQuestion(quiz)}
+        key="quiz"
+        questions={quiz.questions}
+        initial={quiz}
+        save={saveQuiz}
+        exercises={quiz.exercises}
+        start={quiz.complete ? 0 : startingQuestion(quiz.questions, quiz)}
+        lead={fresh ? 'Now your training: what you want from it, and what you have to train with.' : undefined}
         onFinished={done}
         onClose={quiz.complete ? done : undefined}
       />
@@ -215,5 +267,45 @@ function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: ()
         onSignedOut();
       });
   };
-  return <ProgramArea user={user} quiz={quiz} onChangeAnswers={() => setEditing(true)} onSignOut={leave} />;
+  const openProfile = (at?: number) => {
+    if (loaded !== null) {
+      setProfileAt(at ?? startingQuestion(loaded.questions, loaded));
+    }
+  };
+
+  const tab: Tab = route[0] === 'you' ? 'you' : route[0] === 'food' ? 'food' : 'training';
+  let screen;
+  if (tab === 'you') {
+    screen = (
+      <YouTab
+        user={user}
+        quiz={quiz}
+        profile={profile}
+        onEditProfile={openProfile}
+        onChangeAnswers={() => setEditing(true)}
+        onSignOut={leave}
+      />
+    );
+  } else if (tab === 'food') {
+    screen = <FoodTab profile={profile} onOpenProfile={() => openProfile()} />;
+  } else {
+    screen = (
+      <ProgramArea
+        user={user}
+        quiz={quiz}
+        onChangeAnswers={() => setEditing(true)}
+        nudge={loaded !== null && !loaded.complete ? <FinishProfile onOpen={() => openProfile()} /> : null}
+      />
+    );
+  }
+  // The gym screen has the whole screen to itself.
+  if (route[0] === 'workout') {
+    return screen;
+  }
+  return (
+    <div className="with-tabbar">
+      {screen}
+      <TabBar current={tab} />
+    </div>
+  );
 }

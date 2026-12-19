@@ -7,7 +7,8 @@ namespace Yoked\Quiz;
 use Yoked\Exercises\Equipment;
 
 /**
- * The training quiz: fourteen questions, each of which changes the program.
+ * The training quiz: thirteen questions, each of which changes the program. The weight unit,
+ * once the twelfth, moved to the profile (docs/specs/profile.md), which is asked first.
  *
  * The questions live here and nowhere else. The app draws its screens from them and the server
  * checks answers against them, so the two cannot disagree. Change VERSION when a change would
@@ -229,14 +230,6 @@ final class Questions
                 'On top of what your goal includes. A finish fits inside your session time. Easy sessions are optional, on days you are not training.',
                 true,
                 Question::optionsFrom(Cardio::cases()),
-            ),
-            new Question(
-                'units',
-                QuestionType::Single,
-                'Weights in pounds or kilograms?',
-                'How weights are shown. You can change it later.',
-                true,
-                Question::optionsFrom(WeightUnit::cases()),
             ),
             new Question(
                 'notes',

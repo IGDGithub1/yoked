@@ -139,6 +139,8 @@ test('with the sign-in expired, sets wait for their own account', async ({ page,
   await expect(page.getByText(WAITING)).toBeHidden();
   const gym = (await (await context.request.get('/api/gym')).json()) as { open: unknown[] };
   expect(gym.open).toHaveLength(0);
+  // Signing out is on the You tab.
+  await page.getByRole('link', { name: 'You' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
 
   // Back as the account that made them: they are sent.

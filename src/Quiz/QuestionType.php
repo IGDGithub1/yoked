@@ -16,6 +16,12 @@ namespace Yoked\Quiz;
  *   limitations  { "areas": [option values], "note": "free text" }
  *   exercises    a list of programmable exercise slugs, at most `max`
  *   text         free text, at most `max_length` characters
+ *
+ * The profile's own (docs/specs/profile.md), stored in metric and shown in the account's units:
+ *   year         a year, between `min` and `max`
+ *   height       centimetres, to one decimal
+ *   weight       kilograms, to two decimals; or "none" when the question offers it
+ *   macros       { "style": option value, "own": { calories, protein, carbs, fat } for "own" }
  */
 enum QuestionType: string
 {
@@ -27,4 +33,8 @@ enum QuestionType: string
     case Limitations = 'limitations';
     case Exercises = 'exercises';
     case Text = 'text';
+    case Year = 'year';
+    case Height = 'height';
+    case Weight = 'weight';
+    case Macros = 'macros';
 }

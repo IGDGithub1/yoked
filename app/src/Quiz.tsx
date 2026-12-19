@@ -2,39 +2,50 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
   fieldError,
-  saveQuiz,
   type Answer,
   type Answers,
   type Limitations,
+  type Macros,
   type Option,
   type Question,
-  type Quiz,
   type QuizExercise,
   type QuizState,
   type TrainingDays,
 } from './api';
+import { HeightInput, MacrosInput, WeightInput, YearInput, paceQuestion } from './ProfileInputs';
 
 /**
- * The training quiz: one question per screen, saved as you go.
+ * A run of questions, one per screen, saved as you go: the training quiz, and the profile.
  *
  * Each screen keeps a draft of its answer and saves it when you move on (back or forward), so
  * a closed tab loses at most the screen in front of you. The server checks every answer; its
- * message for a refused one shows on that screen.
+ * message for a refused one shows on that screen. Questions the server says are skipped, given
+ * the other answers, are stepped over.
  */
 
-type Props = {
-  quiz: Quiz;
+type Props<S extends QuizState> = {
+  questions: Question[];
+  /** The answers so far, as the server last gave them. */
+  initial: S;
+  save: (changes: Record<string, Answer | null>) => Promise<S>;
   /** The question to open on, from startingQuestion(). */
   start: number;
   /** The last question is done and every required question has an answer. */
-  onFinished: (state: QuizState) => void;
-  /** Given when the quiz was already complete: leave without going through to the end. */
-  onClose?: ((state: QuizState) => void) | undefined;
+  onFinished: (state: S) => void;
+  /** Given when the answers were already complete: leave without going through to the end. */
+  onClose?: ((state: S) => void) | undefined;
+  /** The training quiz's exercise list, for its pickers. */
+  exercises?: QuizExercise[];
+  /** A line above the first question, saying what the questions are for. */
+  lead?: string | undefined;
+  /** A small heading above each question: which part of the run it is in. */
+  section?: (question: Question) => string | null;
 };
 
 /** Where to pick up: after the last question answered, but never past one still missing. */
-export function startingQuestion(quiz: Quiz): number {
-  const { questions, answers, missing } = quiz;
+export function startingQuestion(questions: Question[], state: QuizState): number {
+  const { answers, missing } = state;
+  const skipped = state.skipped ?? [];
   let lastAnswered = -1;
   questions.forEach((q, i) => {
     // The weight unit always has a value (the account's), so it says nothing about progress.
@@ -42,24 +53,42 @@ export function startingQuestion(quiz: Quiz): number {
       lastAnswered = i;
     }
   });
-  const after = Math.min(lastAnswered + 1, questions.length - 1);
+  let after = Math.min(lastAnswered + 1, questions.length - 1);
+  while (after < questions.length - 1 && skipped.includes(questions[after]?.id ?? '')) {
+    after++;
+  }
   const firstMissing = questions.findIndex((q) => missing.includes(q.id));
   return firstMissing === -1 ? after : Math.min(after, firstMissing);
 }
 
-export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
-  const { questions } = quiz;
-  const [state, setState] = useState<QuizState>({
-    answers: quiz.answers,
-    missing: quiz.missing,
-    complete: quiz.complete,
-  });
+/** The next question to show from `from`, going `by` (1 or -1), stepping over skipped ones. */
+function step(questions: Question[], from: number, by: 1 | -1, skipped: string[]): number {
+  let to = from + by;
+  while (to >= 0 && to < questions.length && skipped.includes(questions[to]?.id ?? '')) {
+    to += by;
+  }
+  return to;
+}
+
+export function QuizFlow<S extends QuizState>({
+  questions,
+  initial,
+  save,
+  start,
+  onFinished,
+  onClose,
+  exercises = [],
+  lead,
+  section,
+}: Props<S>) {
+  const [state, setState] = useState<S>(initial);
   const [index, setIndex] = useState(start);
   const question = questions[index] ?? questions[0]!;
-  const [draft, setDraft] = useState<Answer | undefined>(() => initialDraft(question, quiz));
+  const [draft, setDraft] = useState<Answer | undefined>(() => initialDraft(question, initial.answers, questions));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const skipped = state.skipped ?? [];
 
   // A new screen starts at the top, with the question read out by screen readers.
   useEffect(() => {
@@ -72,7 +101,7 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
    * Going forward, an answer that clashes with an earlier one is sent again even if unchanged,
    * so the server says what to change.
    */
-  const commit = async (forward = true): Promise<QuizState | null> => {
+  const commit = async (forward = true): Promise<S | null> => {
     const changes: Record<string, Answer | null> = {};
     if (!sameAnswer(draft, state.answers[question.id]) || (forward && state.missing.includes(question.id))) {
       // No days picked clears the answer: any day works.
@@ -81,7 +110,7 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
     }
     // Where you train fills in the equipment list on the next screen.
     if (question.id === 'location' && typeof draft === 'string') {
-      const defaults = equipmentDefaults(quiz, draft);
+      const defaults = equipmentDefaults(questions, draft);
       if (defaults && (draft !== state.answers.location || state.answers.equipment === undefined)) {
         changes.equipment = defaults;
       }
@@ -93,7 +122,7 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const saved = await saveQuiz(changes);
+      const saved = await save(changes);
       setState(saved);
       return saved;
     } catch (e) {
@@ -104,25 +133,28 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
     }
   };
 
-  const show = (to: number, saved: QuizState, message: string | null = null) => {
+  const show = (to: number, saved: S, message: string | null = null) => {
     const next = questions[to];
     if (!next) {
       return;
     }
     setIndex(to);
-    setDraft(initialDraft(next, { ...quiz, ...saved }));
+    setDraft(initialDraft(next, saved.answers, questions));
     setError(message);
   };
 
-  const move = async (to: number) => {
+  const move = async (by: 1 | -1) => {
     // Going back is always allowed: an answer refused on the way back is left unsaved, since
     // the fix may be on an earlier screen.
-    const saved = to < index ? ((await commit(false)) ?? state) : await commit();
+    const saved = by < 0 ? ((await commit(false)) ?? state) : await commit();
     if (saved === null) {
       return;
     }
-    if (to < questions.length) {
+    const to = step(questions, index, by, saved.skipped ?? []);
+    if (to >= 0 && to < questions.length) {
       show(to, saved);
+    } else if (to < 0) {
+      return;
     } else if (saved.complete) {
       onFinished(saved);
     } else {
@@ -145,23 +177,27 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
     }
   };
 
-  const last = index === questions.length - 1;
+  const shown = questions.filter((q) => !skipped.includes(q.id));
+  const position = shown.indexOf(question) + 1 || index + 1;
+  const last = step(questions, index, 1, skipped) >= questions.length;
+  const first = step(questions, index, -1, skipped) < 0;
   const answered = !isEmpty(draft);
   const canContinue = !question.required || (draft !== undefined && draft !== '');
   const label = busy ? 'Saving…' : last ? 'Finish' : !question.required && !answered ? 'Skip' : 'Next';
+  const sectionName = section?.(question) ?? null;
 
   return (
     <main className="page quiz">
       <div className="quiz-top">
-        {index > 0 ? (
-          <button type="button" className="button--text" onClick={() => void move(index - 1)} disabled={busy}>
+        {!first ? (
+          <button type="button" className="button--text" onClick={() => void move(-1)} disabled={busy}>
             Back
           </button>
         ) : (
           <span />
         )}
         <span className="quiz-count">
-          {index + 1} of {questions.length}
+          {position} of {shown.length}
         </span>
         {onClose ? (
           <button type="button" className="button--text" onClick={() => void close()} disabled={busy}>
@@ -172,10 +208,12 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
         )}
       </div>
       <div className="progress" aria-hidden="true">
-        <span style={{ width: `${((index + 1) / questions.length) * 100}%` }} />
+        <span style={{ width: `${(position / shown.length) * 100}%` }} />
       </div>
 
       <div className="quiz-head">
+        {lead !== undefined && index === 0 && <p className="quiz-lead">{lead}</p>}
+        {sectionName !== null && <p className="eyebrow">{sectionName}</p>}
         <h1 id="question-title" ref={heading} tabIndex={-1}>
           {question.title}
         </h1>
@@ -185,8 +223,9 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
       <AnswerInput
         key={question.id}
         question={question}
-        quiz={quiz}
+        exercises={exercises}
         answers={state.answers}
+        worked={'targets' in state ? (state.targets as Macros | null) : null}
         value={draft}
         onChange={(value) => {
           setDraft(value);
@@ -201,12 +240,7 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
       )}
 
       <div className="quiz-actions">
-        <button
-          type="button"
-          className="button"
-          onClick={() => void move(index + 1)}
-          disabled={busy || !canContinue}
-        >
+        <button type="button" className="button" onClick={() => void move(1)} disabled={busy || !canContinue}>
           {label}
         </button>
       </div>
@@ -216,17 +250,21 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
 
 type InputProps = {
   question: Question;
-  quiz: Quiz;
+  exercises: QuizExercise[];
   answers: Answers;
+  /** The profile's worked-out targets, once there are some. */
+  worked: Macros | null;
   value: Answer | undefined;
   onChange: (value: Answer) => void;
 };
 
-function AnswerInput({ question, quiz, answers, value, onChange }: InputProps) {
+function AnswerInput({ question, exercises, answers, worked, value, onChange }: InputProps) {
   switch (question.type) {
     case 'single':
     case 'number':
-      return <Choices question={question} value={value} onChange={onChange} />;
+      return (
+        <Choices question={question.rates ? paceQuestion(question, answers) : question} value={value} onChange={onChange} />
+      );
     case 'multi':
       return (
         <Checklist
@@ -248,11 +286,11 @@ function AnswerInput({ question, quiz, answers, value, onChange }: InputProps) {
       const other = question.id === 'favourite_exercises' ? 'excluded_exercises' : 'favourite_exercises';
       // Only what the person can do with their equipment; exercises that need none always fit.
       const have = asList(answers.equipment).map(String);
-      const doable = quiz.exercises.filter((e) => e.equipment.every((item) => have.includes(item)));
+      const doable = exercises.filter((e) => e.equipment.every((item) => have.includes(item)));
       return (
         <ExercisePicker
           exercises={doable}
-          all={quiz.exercises}
+          all={exercises}
           value={asList(value).map(String)}
           hidden={asList(answers[other]).map(String)}
           max={question.max ?? 10}
@@ -262,6 +300,14 @@ function AnswerInput({ question, quiz, answers, value, onChange }: InputProps) {
     }
     case 'text':
       return <TextAnswer value={typeof value === 'string' ? value : ''} max={question.max_length ?? 1000} onChange={onChange} />;
+    case 'year':
+      return <YearInput value={value} onChange={onChange} />;
+    case 'height':
+      return <HeightInput value={value} answers={answers} onChange={onChange} />;
+    case 'weight':
+      return <WeightInput question={question} value={value} answers={answers} onChange={onChange} />;
+    case 'macros':
+      return <MacrosInput question={question} value={value} worked={worked} onChange={onChange} />;
   }
 }
 
@@ -591,17 +637,17 @@ function compact(text: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-function initialDraft(question: Question, quiz: Pick<Quiz, 'answers' | 'questions'>): Answer | undefined {
-  const saved = quiz.answers[question.id];
+function initialDraft(question: Question, answers: Answers, questions: Question[]): Answer | undefined {
+  const saved = answers[question.id];
   if (saved === undefined && question.type === 'equipment') {
-    const location = quiz.answers.location;
-    return typeof location === 'string' ? question.defaults?.[location] : undefined;
+    const location = answers.location;
+    return typeof location === 'string' ? equipmentDefaults(questions, location) : undefined;
   }
   return saved;
 }
 
-function equipmentDefaults(quiz: Quiz, location: string): string[] | undefined {
-  return quiz.questions.find((q) => q.type === 'equipment')?.defaults?.[location];
+function equipmentDefaults(questions: Question[], location: string): string[] | undefined {
+  return questions.find((q) => q.type === 'equipment')?.defaults?.[location];
 }
 
 function sameAnswer(a: Answer | undefined, b: Answer | undefined): boolean {
@@ -617,7 +663,13 @@ function isEmpty(value: Answer | undefined): boolean {
     return value.length === 0;
   }
   if (typeof value === 'object') {
-    return 'days' in value ? value.days.length === 0 : value.areas.length === 0 && value.note.trim() === '';
+    if ('days' in value) {
+      return value.days.length === 0;
+    }
+    if ('areas' in value) {
+      return value.areas.length === 0 && value.note.trim() === '';
+    }
+    return false;
   }
   return false;
 }

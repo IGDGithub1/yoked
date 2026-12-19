@@ -28,7 +28,6 @@ final class QuizTest extends TestCase
         'favourite_exercises' => ['back-squat', 'romanian-deadlift'],
         'focus'               => ['back', 'arms'],
         'cardio'              => 'finisher',
-        'units'               => 'kg',
         'notes'               => 'I play five-a-side on Wednesdays.',
     ];
 
@@ -41,16 +40,16 @@ final class QuizTest extends TestCase
         self::assertSame(401, $b->put('quiz', ['answers' => ['goal' => 'muscle']])->status);
     }
 
-    public function testANewUserGetsEveryQuestionAndNoAnswersButTheirUnits(): void
+    public function testANewUserGetsEveryQuestionAndNoAnswers(): void
     {
         $data = self::data($this->signedIn()->get('quiz'));
 
         self::assertSame(Questions::VERSION, $data['version']);
         self::assertIsArray($data['questions']);
-        self::assertCount(14, $data['questions']);
+        self::assertCount(13, $data['questions']);
         self::assertSame(
             ['goal', 'experience', 'days_per_week', 'preferred_days', 'session_minutes', 'location', 'equipment',
-             'limitations', 'excluded_exercises', 'favourite_exercises', 'focus', 'cardio', 'units', 'notes'],
+             'limitations', 'excluded_exercises', 'favourite_exercises', 'focus', 'cardio', 'notes'],
             array_column($data['questions'], 'id'),
         );
         foreach ($data['questions'] as $question) {
@@ -59,8 +58,8 @@ final class QuizTest extends TestCase
             self::assertNotSame('', $question['help'], "{$question['id']} says what it changes");
         }
 
-        // The weight unit lives on the account, so it always has a value.
-        self::assertSame(['units' => 'lb'], $data['answers']);
+        // The weight unit moved to the profile.
+        self::assertSame([], $data['answers']);
         self::assertSame(['goal', 'experience', 'days_per_week', 'session_minutes', 'location', 'equipment', 'cardio'], $data['missing']);
         self::assertFalse($data['complete']);
     }
@@ -85,7 +84,7 @@ final class QuizTest extends TestCase
         $b = $this->signedIn();
 
         $first = self::data($b->put('quiz', ['answers' => ['goal' => 'strength', 'experience' => 'beginner']]));
-        self::assertSame(['goal' => 'strength', 'experience' => 'beginner', 'units' => 'lb'], $first['answers']);
+        self::assertSame(['goal' => 'strength', 'experience' => 'beginner'], $first['answers']);
         self::assertFalse($first['complete']);
 
         $all = self::data($b->put('quiz', ['answers' => self::COMPLETE]));
@@ -99,7 +98,7 @@ final class QuizTest extends TestCase
         self::assertTrue($again['complete']);
     }
 
-    public function testTheWeightUnitIsSavedToTheAccount(): void
+    public function testAWeightUnitFromAnAppOpenedBeforeItMovedIsStillSavedToTheAccount(): void
     {
         $b = $this->signedIn();
 
@@ -118,7 +117,7 @@ final class QuizTest extends TestCase
 
         $data = self::data($b->put('quiz', ['answers' => ['focus' => null]]));
 
-        self::assertSame(['goal' => 'muscle', 'units' => 'lb'], $data['answers']);
+        self::assertSame(['goal' => 'muscle'], $data['answers']);
     }
 
     public function testOneBadAnswerSavesNothingAndSaysWhatToFix(): void
@@ -131,7 +130,7 @@ final class QuizTest extends TestCase
         $data = self::data($r);
         self::assertSame('Check the highlighted answers and try again.', $data['error']);
         self::assertSame(['days_per_week' => 'Choose one of the options.', 'units' => 'Choose one of the options.'], $data['fields']);
-        self::assertSame(['units' => 'lb'], self::data($b->get('quiz'))['answers']);
+        self::assertSame([], self::data($b->get('quiz'))['answers']);
     }
 
     /** @return iterable<string, array{string, mixed, string}> */
@@ -368,7 +367,7 @@ final class QuizTest extends TestCase
 
         $data = self::data($b->get('quiz'));
 
-        self::assertSame(['goal' => 'muscle', 'excluded_exercises' => ['back-squat'], 'units' => 'lb'], $data['answers']);
+        self::assertSame(['goal' => 'muscle', 'excluded_exercises' => ['back-squat']], $data['answers']);
         self::assertContains('days_per_week', $data['missing']);
 
         // The next save writes back only what still fits.
@@ -386,8 +385,8 @@ final class QuizTest extends TestCase
         $alex = $this->browser();
         $alex->signIn('alex@example.com', 'another long password');
 
-        self::assertSame(['units' => 'lb'], self::data($alex->get('quiz'))['answers']);
-        self::assertSame(['goal' => 'muscle', 'units' => 'lb'], self::data($sam->get('quiz'))['answers']);
+        self::assertSame([], self::data($alex->get('quiz'))['answers']);
+        self::assertSame(['goal' => 'muscle'], self::data($sam->get('quiz'))['answers']);
     }
 
     public function testTheEquipmentChecklistCoversEveryProgrammableExercise(): void

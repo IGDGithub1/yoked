@@ -66,9 +66,12 @@ final class SessionRoutes
 
     private static function state(App $app, Context $ctx): Response
     {
+        $user = $app->auth->user($ctx);
         return Response::json([
-            'user' => $app->auth->user($ctx),
-            'csrf' => Csrf::token($ctx->session),
+            'user'    => $user,
+            'csrf'    => Csrf::token($ctx->session),
+            // Whether the profile is done, so the app knows to ask for it (null when signed out).
+            'profile' => $user === null ? null : ['complete' => $app->profile->complete((int) $user['id'])],
             // The preview card, on dev only (null elsewhere).
             'qa'   => QaRoutes::state($app, $ctx),
         ]);

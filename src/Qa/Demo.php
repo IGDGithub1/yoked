@@ -155,6 +155,17 @@ final class Demo
             'INSERT INTO quiz_answers (user_id, version, answers) SELECT ?, version, answers FROM quiz_answers WHERE user_id = ?',
             [$demoId, (int) $user['id']],
         );
+        // And the profile, with the weights it reads the weight now from.
+        $this->db->run('DELETE FROM profile_answers WHERE user_id = ?', [$demoId]);
+        $this->db->run(
+            'INSERT INTO profile_answers (user_id, version, answers) SELECT ?, version, answers FROM profile_answers WHERE user_id = ?',
+            [$demoId, (int) $user['id']],
+        );
+        $this->db->run('DELETE FROM body_weights WHERE user_id = ?', [$demoId]);
+        $this->db->run(
+            'INSERT INTO body_weights (user_id, on_date, kg, changed_at) SELECT ?, on_date, kg, changed_at FROM body_weights WHERE user_id = ?',
+            [$demoId, (int) $user['id']],
+        );
         return $demoId;
     }
 

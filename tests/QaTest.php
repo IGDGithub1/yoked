@@ -71,8 +71,10 @@ final class QaTest extends TestCase
         self::assertSame('slot', $gym['last'][$squat]['source']);
         self::assertSame(['weight' => 30, 'unit' => 'kg'], array_intersect_key($gym['last'][$squat]['sets'][0], ['weight' => 0, 'unit' => 0]));
 
-        // With your quiz answers, so the app opens at the program, not the quiz.
+        // With your quiz answers, so the app opens at the program, not the quiz, and your profile.
         self::assertSame(F::answers()['goal'], $this->data($this->browser->get('quiz'))['answers']['goal']);
+        $profile = $this->data($this->browser->get('profile'));
+        self::assertSame(['units' => 'kg', 'sex' => 'female', 'weight' => 70.5], $profile['answers']);
 
         // Your own account is untouched, and the way back leads to it.
         self::assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM workouts w JOIN programs p ON p.id = w.program_id WHERE p.id = ?', [$mine['id']]));
@@ -205,6 +207,7 @@ final class QaTest extends TestCase
         $this->browser = $this->browser();
         $this->browser->signIn('sam@example.com', 'correct horse battery');
         $this->browser->put('quiz', ['answers' => F::answers()]);
+        $this->browser->put('profile', ['answers' => ['sex' => 'female', 'weight' => 70.5]]);
         $this->claude->queue(FakeClaude::json(F::program()));
         $id = $this->data($this->browser->post('programs'))['program']['id'];
         $program = $this->data($this->browser->post("programs/{$id}/start", ['week' => 'next']))['program'];
