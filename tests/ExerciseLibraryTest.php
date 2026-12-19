@@ -255,6 +255,22 @@ final class ExerciseLibraryTest extends TestCase
         self::assertCount(2, $records);
     }
 
+    public function testBandAndAssistedExercisesNeedSomethingToLogWith(): void
+    {
+        $problems = self::problems([
+            self::row(['load_type' => 'band', 'equipment' => ['bench']]),
+            self::row(['slug' => 'a', 'name' => 'A', 'load_type' => 'assisted', 'equipment' => ['pull_up_bar']]),
+            self::row(['slug' => 'b', 'name' => 'B', 'load_type' => 'band', 'equipment' => ['resistance_band']]),
+            self::row(['slug' => 'c', 'name' => 'C', 'load_type' => 'assisted', 'equipment' => ['pull_up_bar', 'resistance_band']]),
+            self::row(['slug' => 'd', 'name' => 'D', 'load_type' => 'assisted', 'equipment' => ['assisted_machine']]),
+        ]);
+
+        self::assertSame([
+            'row-press: a band exercise needs resistance_band in its equipment',
+            'a: an assisted exercise needs assisted_machine or resistance_band in its equipment',
+        ], $problems);
+    }
+
     public function testNamesAndAliasesMustPointAtOneExercise(): void
     {
         $problems = self::problems([

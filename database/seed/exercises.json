@@ -1057,7 +1057,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1302,7 +1302,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "bodyweight",
     "equipment": [
       "exercise_ball"
     ],
@@ -1344,7 +1344,7 @@
     "category": "strength",
     "pattern": "vertical_pull",
     "level": "beginner",
-    "load_type": "bodyweight",
+    "load_type": "assisted",
     "equipment": [
       "resistance_band",
       "pull_up_bar"
@@ -1387,7 +1387,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1437,7 +1437,7 @@
     "category": "strength",
     "pattern": "hinge",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1479,7 +1479,7 @@
     "category": "strength",
     "pattern": "hinge",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1515,7 +1515,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1551,7 +1551,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "bodyweight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1592,7 +1592,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1621,7 +1621,7 @@
     "category": "strength",
     "pattern": "horizontal_pull",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1654,7 +1654,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -1687,7 +1687,7 @@
     "category": "mobility",
     "pattern": "other",
     "level": null,
-    "load_type": "bodyweight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -2954,7 +2954,7 @@
     "category": "strength",
     "pattern": "horizontal_push",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -5858,7 +5858,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -7382,7 +7382,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -10398,7 +10398,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -12937,7 +12937,7 @@
     "category": "strength",
     "pattern": "hinge",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -12973,7 +12973,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -13041,7 +13041,7 @@
     "category": "strength",
     "pattern": "hinge",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -14105,7 +14105,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -16029,7 +16029,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -18247,7 +18247,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "bodyweight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -23865,7 +23865,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -25223,7 +25223,7 @@
     "category": "strength",
     "pattern": "vertical_push",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -27559,7 +27559,7 @@
     "category": "strength",
     "pattern": "isolation",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -31984,7 +31984,7 @@
     "category": "strength",
     "pattern": "horizontal_pull",
     "level": "beginner",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],
@@ -32793,7 +32793,7 @@
     "category": "core",
     "pattern": "flexion",
     "level": "intermediate",
-    "load_type": "weight",
+    "load_type": "band",
     "equipment": [
       "resistance_band"
     ],

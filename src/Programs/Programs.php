@@ -354,6 +354,7 @@ final class Programs
             ];
         }
 
+        $workouts = $this->workouts($programId);
         $weeks = [];
         if ($sessions !== []) {
             foreach (WeekScheme::for($experience) as $week) {
@@ -384,6 +385,7 @@ final class Programs
                     'days'        => array_values(array_map(static fn(array $s): array => [
                         'session_id' => $s['id'],
                         'date'       => $monday?->modify('+' . ($s['weekday'] - 1) . ' days')->format('Y-m-d'),
+                        'workout'    => $workouts[$s['id']][$week->number] ?? null,
                     ], $thisWeek)),
                     'targets'     => $targets,
                 ];
@@ -451,6 +453,31 @@ final class Programs
             'weekday'   => (int) $s['weekday'],
             'slots'     => $bySession[(int) $s['id']] ?? [],
         ], $sessions);
+    }
+
+    /**
+     * The workout to show for each session in each week: one being done, otherwise the newest
+     * finished. (Two phones working offline could each have started one.)
+     *
+     * @return array<int, array<int, array{id: string, status: string, done_on: string}>>
+     */
+    private function workouts(int $programId): array
+    {
+        $rows = $this->db->all(
+            "SELECT client_id, session_id, week, status, done_on FROM workouts WHERE program_id = ?
+             ORDER BY status = 'open', done_on, started_at",
+            [$programId],
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            // Later rows win: open ones come last, then the newest.
+            $out[(int) $row['session_id']][(int) $row['week']] = [
+                'id'      => (string) $row['client_id'],
+                'status'  => (string) $row['status'],
+                'done_on' => (string) $row['done_on'],
+            ];
+        }
+        return $out;
     }
 
     /** Programs left generating past the timeout have failed. */

@@ -22,7 +22,7 @@ fields, unknown values, duplicate names or aliases) and changes nothing if any r
 | `category` | enum | `strength` 583, `mobility` 138, `activity` 118, `core` 89, `cardio` 53. Programs use strength, core and cardio. Mobility is for warm-ups. Activities (sports, chores) can be logged but are never prescribed. |
 | `pattern` | enum | Movement pattern: `isolation` 238, `cardio` 163, `other` 128, `horizontal_push` 75, `flexion` 68, `squat` 58, `horizontal_pull` 53, `hinge` 48, `vertical_push` 43, `plyometric` 32, `vertical_pull` 25, `lunge` 22, `anti_extension` 7, `anti_lateral_flexion` 7, `rotation` 7, `carry` 3, `extension` 2, `anti_rotation` 2. |
 | `level` | enum or null | Skill floor: `beginner` 530, `intermediate` 239, `expert` 41, null 171. Null means unknown or not applicable. It is never read as "easy". |
-| `load_type` | enum | What the log screen asks for: `weight` 528, `time` 311, `bodyweight` 136, `distance` 5, `assisted` 1 (weight taken off, as on an assisted machine). Band exercises are `weight` for now; step 2 decides how band resistance is logged. |
+| `load_type` | enum | What the log screen asks for: `weight` 505, `time` 311, `bodyweight` 133, `band` 25 (which band: light, medium, heavy or extra heavy), `distance` 5, `assisted` 2 (help taken off the body's weight: a weight on an assisted machine, or the band that helps). A `band` exercise must list `resistance_band`; an `assisted` one `assisted_machine` or `resistance_band`. |
 | `equipment` | string[] | **The exercise needs everything listed (AND).** `[]` means no equipment, which is 363 rows. The tokens are below. |
 | `primary_muscles` | string[] (0 or 1) | The main muscle. Stored as one nullable column. Empty for 169 rows: 118 activities, 35 cardio, 16 mobility. |
 | `secondary_muscles` | string[] | Up to eight. Never repeats the primary muscle. |
@@ -200,6 +200,22 @@ a dip stands in for a bench press or push-up better than for an overhead press; 
 `trap-bar-deadlift` stays primary quadriceps, which suits the trap bar more than a straight bar.
 Names that are only untidy (plurals such as "Crunches", dashes such as "Lateral Raise - With
 Bands") are unchanged for now.
+
+## Load types for logging (December 2026)
+
+Step 2 logs sets, so the load type has to say what a set records. Band exercises were `weight`,
+which would have asked for a number in pounds or kilograms that a band does not have.
+
+- **`band`, new:** the 22 exercises whose only equipment is a band and which were `weight`, nine
+  of them programmable (band curl, band good morning, band pushdown, band row, cross over with
+  bands, external rotation with band, lateral raise with bands, seated band hamstring curl,
+  shoulder press with bands). Also three that were `bodyweight` but are resisted by a band:
+  `band-pull-apart` and `monster-walk` (both programmable) and `banded-glute-walk`. The band
+  dislocate keeps `bodyweight`: its band is a handle, not resistance.
+- **`band-assisted-pull-up`** becomes `assisted`: the band helps, so a lighter band is progress.
+- **`ball-leg-curl`** becomes `bodyweight`: it was `weight` but takes none.
+
+Programs are unchanged: a band exercise's target is still reps.
 
 ## Provenance of the original file
 

@@ -151,6 +151,7 @@ final class SeedFile
         $level = $row['level'] === null ? null : self::one(Level::class, $row['level'], 'level', $problems);
         $loadType = self::one(LoadType::class, $row['load_type'], 'load_type', $problems);
         $equipment = self::many(Equipment::class, $row['equipment'], 'equipment', $problems);
+        self::loadNeedsEquipment($loadType, $equipment, $problems);
 
         $primary = self::many(Muscle::class, $row['primary_muscles'], 'primary_muscles', $problems);
         if (count($primary) > 1) {
@@ -202,6 +203,25 @@ final class SeedFile
             sourceDataset: $dataset,
             sourceId: $sourceId,
         );
+    }
+
+    /**
+     * A band exercise needs a band, and an assisted one something that helps: the log screen asks
+     * which band, or how much help, from the equipment.
+     *
+     * @param list<Equipment> $equipment
+     * @param list<string> $problems
+     */
+    private static function loadNeedsEquipment(?LoadType $loadType, array $equipment, array &$problems): void
+    {
+        if ($loadType === LoadType::Band && !in_array(Equipment::ResistanceBand, $equipment, true)) {
+            $problems[] = 'a band exercise needs resistance_band in its equipment';
+        }
+        if ($loadType === LoadType::Assisted
+            && !in_array(Equipment::AssistedMachine, $equipment, true)
+            && !in_array(Equipment::ResistanceBand, $equipment, true)) {
+            $problems[] = 'an assisted exercise needs assisted_machine or resistance_band in its equipment';
+        }
     }
 
     /**

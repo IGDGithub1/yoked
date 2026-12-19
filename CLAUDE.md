@@ -17,8 +17,10 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   by code; see `database/seed/README.md`), the quiz, the Claude client, program generation, the
   program screens, and two rounds of changes from the owner's reviews on dev. The owner tests
   alone on dev until they bring in the second user.
-- In progress: step 2, "Gym mode" (`docs/specs/02-gym-mode.md`). The spec is a draft waiting
-  for the owner's answers to its open questions; nothing is built yet.
+- In progress: step 2, "Gym mode" (`docs/specs/02-gym-mode.md`), approved. Batch 1, the
+  server, is built: workouts and sets, `POST /api/sync`, the gym data, history, and the `band`
+  load type. Next: the screens (batch 2), then working with no signal (batch 3). The owner trains
+  on Android and the second user on iPhone; test both.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
@@ -61,6 +63,7 @@ src/Exercises/           exercise vocabularies (enums), seed file checks, the Se
 src/Quiz/                the training quiz: questions, answer vocabularies (enums), checks
 src/Ai/                  the Claude client (interface, SDK implementation, CallLog to ai_calls)
 src/Programs/            candidates, rules, prompt, validator, schedule, weeks, the Generator
+src/Workouts/            logging: set kinds and checks, bests, Sync (changes from the phone), gym data
 public_html/             .htaccess and api/index.php, the only PHP the web server can reach
 bin/                     CLI scripts (they 404 over the web) and deploy scripts
 tests/                   PHPUnit; tests/Support has TestCase, TestClient, FrozenClock, FakeClaude

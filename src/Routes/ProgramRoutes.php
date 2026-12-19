@@ -59,6 +59,8 @@ final class ProgramRoutes
 
         $router->get('programs/current', static function (Context $ctx) use ($app): Response {
             $userId = (int) $app->auth->require($ctx)['id'];
+            // Each week's days say which workouts are done, so close any left open first.
+            $app->workouts->finishStale($userId);
             return Response::json($app->programs->current($userId));
         });
 

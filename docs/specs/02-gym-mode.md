@@ -1,7 +1,8 @@
 # Step 2: Gym mode
 
-**Status: draft.** Written December 2026, after the owner's review of step 1. The open questions
-are at the end; nothing is built until they are answered.
+**Status: approved, in progress.** Written December 2026, after the owner's review of step 1.
+The owner answered the open questions on December 19, 2026; the answers are under "Decisions" at
+the end. Batch 1, the server, is built; "Built" records where it differs from the plan.
 
 ## Goal
 
@@ -51,7 +52,9 @@ The home screen of a started program gets a **Today** card above the week:
 - **Optional sessions** (easy cardio, the week 3 bonus) show with "Optional", and can be
   started the same way.
 - **Before the start date:** "Your program starts Monday 5 January", with no Start.
-- **After week 4:** "You have finished your 4 weeks", followed by whatever question 6 decides.
+- **After week 4:** "You have finished your 4 weeks", with two buttons. **Run it again** copies
+  the program to start the next Monday, and your weights carry over. **Make a new program** goes
+  to the quiz.
 
 ### 2. Before you start
 
@@ -105,8 +108,9 @@ between rounds.
 - It is the dark strip with yellow digits from the reference screen. It has **Skip** and **+30 s**.
 - It counts from the time the set was logged, not from the last tick, so it is still right
   after the screen locks and wakes.
-- At zero it says "Rest over" and stays until the next set. Whether it vibrates or makes a
-  sound is question 4.
+- At zero it says "Rest over" and stays until the next set. It beeps, and on Android it also
+  vibrates. A switch on the strip turns the beep off on that phone.
+- The screen stays on while a workout is open.
 
 ### 5. Finish
 
@@ -141,8 +145,8 @@ its last logged set, with what was logged.
   counts for its week, and the log keeps the date it was done.
 - Each session is done once a week. Starting it again opens the same workout.
 - The bonus session belongs to week 3 only. Easy cardio sessions can be done any week.
-- A week's sessions not done by Sunday night are "not done". The program does not move. Whether
-  it should is question 5.
+- A week's sessions not done by Sunday night are "not done". The program does not move. A
+  "pause a week" edit fits step 3.
 
 ## Logging each kind of exercise
 
@@ -151,21 +155,23 @@ equipment. Counts are of the 178 exercises a program can use.
 
 | Kind | How many | Asks for | Notes |
 |---|---|---|---|
-| Barbell, trap bar, Smith machine | 27 | Weight, reps | How the bar is counted is question 2 |
-| Dumbbells, kettlebells | 40 | Weight, reps | "Weight per dumbbell": one dumbbell's weight (question 2) |
+| Barbell, trap bar, Smith machine | 27 | Weight, reps | Barbell and trap bar: the total, bar included. Smith machine: the plates added |
+| Dumbbells, kettlebells | 40 | Weight, reps | "Weight per dumbbell": one dumbbell's weight |
 | Cables and machines | 38 | Weight, reps | The number on the stack, or the plates loaded |
 | Medicine ball | 2 | Weight, reps | The ball's weight |
-| Bands | 11 | Band, reps | Which band: question 3. Needs a library change (below) |
+| Bands | 11 | Band, reps | Light, medium, heavy or extra heavy. Needs a library change (below) |
 | Bodyweight | 42 | Reps | Includes the ball leg curl once the library is fixed |
 | Assisted | 2 | Assistance, reps | The machine's help in weight, or the band that helps; less help is progress |
 | Holds | 3 | Seconds | Plank, side plank, wall sit |
 | Carries | 2 | Weight per hand, metres | Farmer and suitcase carries |
 | Cardio | 11 | Time | Each interval round is a set |
 
-Whether each set also asks how many reps you had left is question 1.
+**Reps left.** The last set of each exercise also asks how many more reps you could have done:
+a row of small buttons (0, 1, 2, 3, 4+), already set to this week's target. Other sets assume
+the target.
 
 **Limits** (the app checks them, and the server checks them again):
-- weight from 0 to 1,500 lb or 700 kg, in steps as small as a quarter;
+- weight from 0 to 1,500 lb or 700 kg, with at most two decimals;
 - reps 0 to 100;
 - holds up to 10 minutes;
 - cardio up to 3 hours;
@@ -253,7 +259,7 @@ Migration `0006_workouts.sql` adds two tables. Nothing existing changes.
 
 | Table | Holds |
 |---|---|
-| `workouts` | user, program, session, week, the phone's id, the date it was done (local), started and finished times, open or finished, the note, and when it last changed on the phone. One per session per week |
+| `workouts` | user, program, session, week, the phone's id, the date it was done (local), started and finished times, open or finished, the note, and when it last changed on the phone. Normally one per session per week (see "Built") |
 | `workout_sets` | workout, slot, exercise, set number, the phone's id, then whichever of these the exercise asks for: weight and its unit, band, reps, seconds, metres, reps left. Also when it was logged, when it last changed on the phone, and when it was removed |
 
 - **Sets point at slots.** A set refers to its slot's permanent id, as `docs/PRINCIPLES.md`
@@ -273,6 +279,7 @@ Migration `0006_workouts.sql` adds two tables. Nothing existing changes.
 | `POST /api/sync` | Applies queued changes in order and returns each one's result. Every change is checked: the slot must be in the person's own program and in that workout's session, and the numbers must be within the limits |
 | `GET /api/workouts/{id}` | One workout with its sets, for the summary and past workouts |
 | `GET /api/exercises/{slug}/history` | Your recent sets of one exercise |
+| `POST /api/programs/{id}/repeat` | Run a finished program again: a copy, with new slot ids, starting the next Monday |
 | `GET /sw.js` | The service worker, through PHP, never cached |
 
 `GET /api/programs/current` also gains, for each session in each week, whether it was done and
@@ -331,7 +338,8 @@ Three batches. Each goes to the branch, then to dev with your go-ahead:
    - the session before you start;
    - the gym screen with the rest timer;
    - finishing a workout;
-   - past workouts and exercise history.
+   - past workouts and exercise history;
+   - "Run it again" at the end of the 4 weeks.
 3. **No signal:**
    - the phone's storage and the queue;
    - the service worker;
@@ -339,38 +347,65 @@ Three batches. Each goes to the branch, then to dev with your go-ahead:
 
 After the third batch, the owner trains with it on dev.
 
-## Open questions
+## Decisions
 
-1. **How many reps you had left.** Week 1 and step 3 work best knowing how hard a set really
-   was. The choices:
-   - (a) don't ask: assume each set hit its target;
-   - (b) a row of small buttons (0, 1, 2, 3, 4+) under every set, already set to the target;
-   - (c) the same buttons on the last set of each exercise only.
+Answered by the owner, December 19, 2026: the suggestion on every question.
 
-   I'd suggest (c): one tap per exercise, enough for step 3 to judge each weight.
-2. **How weights are counted.** I'd suggest:
-   - barbells and the trap bar: the total, bar included;
-   - dumbbells and kettlebells: one dumbbell's weight;
-   - the Smith machine: the plates added, since its bars weigh different amounts and are rarely
-     labelled.
-
-   The screen says which, next to the number.
-3. **Bands.** Light, medium, heavy, extra heavy? Or by colour (colours differ by brand), or the
-   number printed on the band? I'd suggest the four names.
-4. **The end of a rest, and your phones.**
-   - A web app on an iPhone cannot vibrate; one on Android can. Both can play a short sound
-     after a tap. Should the timer beep when rest is over, with a switch to turn it off?
-   - Should the screen stay on during a workout? I'd suggest yes to both.
-   - Which phones do you two train with? That decides what I test on.
-5. **Missed sessions.** In step 2 the program keeps to the calendar: a session can move within
-   its own week, and a week's leftovers are "not done". The other choice is for the program to
-   wait for you, pushing everything later. I'd suggest keeping to the calendar for now. A
-   "pause a week" edit fits step 3, which makes small edits anyway.
-6. **When your 4 weeks end before step 3 is ready.** Offer "Run it again" (the same program
-   copied to start the next Monday, carrying your weights over) and "Make a new program" (the
-   quiz)? Running it again costs nothing; a new program is one Claude call. I'd suggest offering
-   both.
-7. **Anything from how you log now** (paper, a notes app, another app) that you would miss?
+1. **Reps left:** asked on the last set of each exercise only, already set to the target.
+2. **How weights are counted:** barbells and the trap bar as the total, bar included; dumbbells
+   and kettlebells as one dumbbell's weight; the Smith machine as the plates added. The screen
+   says which, next to the number.
+3. **Bands:** light, medium, heavy, extra heavy.
+4. **The end of a rest:** a beep, with a switch to turn it off, and a vibration on Android. The
+   screen stays on during a workout. The owner trains with an Android phone and the second user
+   with an iPhone, so both are tested.
+5. **Missed sessions:** the program keeps to the calendar; "pause a week" comes with step 3.
+6. **The end of the 4 weeks:** both "Run it again" and "Make a new program" are offered.
+7. **How you log now:** nothing named.
 
 **Decided already:** the owner tests alone on dev first. Production needs its one-time setup
 (`docs/DEPLOY.md`, which includes retiring the old app) before the second user joins.
+
+## Built
+
+Batch 1, the server, December 2026. What the code does where the plan above left a choice, and
+where it differs.
+
+- **What each exercise records** is decided by its load type, category and equipment
+  (`src/Workouts/SetKind.php`): weight and reps, band and reps, reps, assistance (a weight, or a
+  band) and reps, a hold in seconds, cardio in seconds, or a carry's weight and metres. A test
+  checks the counts in the table under "Logging each kind of exercise" against the library.
+- **Weights** can be any value up to the limit with at most two decimals, not only quarters,
+  so a weight is kept exactly as it was entered.
+- **Two workouts for one session and week can exist.** If two phones start the same session
+  while offline, both workouts are kept, so neither phone's sets are lost. The program's week
+  shows the open one, or else the latest. Normally the app opens the existing workout instead.
+- **The date is not checked against the week.** A workout's date can fall outside the week it
+  names. Refusing it would refuse every set logged in it.
+- **A removed set stays removed,** even when a later edit of it arrives from another phone.
+- **Phone clocks.** A change dated later than the server's clock is stored at the server's time,
+  so a phone whose clock runs fast cannot lock out the changes that follow.
+- **Each change is answered on its own:** saved or refused, with a plain reason. A refused change
+  does not stop the ones after it. Sending a saved change again answers "saved" and changes
+  nothing. At most 200 changes a request; 1,200 requests an hour per account.
+- **Open workouts finish by themselves** 4 hours after their last change, checked when the gym
+  data or the program is fetched. The finish time is the last set's (the start, with no sets).
+  A set that arrives later, from a phone that was offline, moves the finish time to it. Finishing
+  it on the phone replaces the guess and saves the note.
+- **"Last time"** comes from finished workouts only: the newest one with this slot, or else the
+  newest with the same exercise in another slot or program. The gym data says which.
+- **"Best yet":** a set is a best when no earlier set of the same exercise matches or beats it
+  on every count: weight (compared in kg) and reps; band and reps; less help and reps; seconds;
+  weight and metres. The first set ever, a set of 0 reps, and cardio are never bests. The gym
+  data sends each exercise's bests so far, the sets nothing else beats, so the phone can tell
+  with no signal. The app's copy of the rule must match `src/Workouts/Best.php`.
+- **`GET /api/gym`** returns today's date and the week, the units, the active program (the same
+  as `programs/current`), any open workouts with their sets, and three lookups: the program's
+  exercises by slug (name, what they record, what the weight means, cues, instructions), last
+  time by slot, and bests by exercise. Each session's state (to do, open, done, not done) is
+  worked out on the phone from the program's days and today's date, so it stays right offline.
+- **`GET /api/exercises/{slug}/history`** returns the last 5 workouts with the exercise, newest
+  first, and the best set.
+- **The library change:** a new load type `band` (25 exercises, 11 of them programmable), and
+  `assisted` now covers the band-assisted pull-up. The seed file checks that a band exercise
+  lists a band, and an assisted one a machine or a band. The ball leg curl is bodyweight.

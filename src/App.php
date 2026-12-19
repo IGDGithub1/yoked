@@ -28,8 +28,11 @@ use Yoked\Routes\HealthRoutes;
 use Yoked\Routes\ProgramRoutes;
 use Yoked\Routes\QuizRoutes;
 use Yoked\Routes\SessionRoutes;
+use Yoked\Routes\WorkoutRoutes;
 use Yoked\Security\Csrf;
 use Yoked\Security\RateLimit;
+use Yoked\Workouts\Sync;
+use Yoked\Workouts\Workouts;
 
 /**
  * The API kernel: one request in, one response out.
@@ -46,6 +49,8 @@ final class App
     public readonly Quiz $quiz;
     public readonly Candidates $candidates;
     public readonly Programs $programs;
+    public readonly Workouts $workouts;
+    public readonly Sync $sync;
     private readonly Router $router;
 
     /**
@@ -65,6 +70,8 @@ final class App
         $this->quiz       = new Quiz($db, $this->users);
         $this->candidates = new Candidates($db);
         $this->programs   = new Programs($db, $clock);
+        $this->workouts   = new Workouts($db, $clock, $this->programs);
+        $this->sync       = new Sync($db, $clock);
 
         $this->router = new Router();
         HealthRoutes::register($this->router, $this);
@@ -72,6 +79,7 @@ final class App
         AccountRoutes::register($this->router, $this);
         QuizRoutes::register($this->router, $this);
         ProgramRoutes::register($this->router, $this);
+        WorkoutRoutes::register($this->router, $this);
         ExerciseRoutes::register($this->router, $this);
     }
 
