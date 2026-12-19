@@ -257,8 +257,11 @@ and runs on every deploy after migrations.
 3. **Cues.** Each programmable exercise has two or three short form cues, stored in the seed
    file: the set-up, the key point, then the common fault put positively. They were written
    offline by Claude, with no API calls, in six batches that followed one style guide. Code
-   checks them (`SeedFile`), and the owner reviews them. The library's longer step-by-step
-   instructions are shown under them where they exist.
+   checks them (`SeedFile`), and the owner reviews them.
+4. **Step-by-step instructions.** Shown under the cues. The source dataset's steps were wordy,
+   sometimes wrong, and missing for 34 programmable exercises, so each programmable exercise
+   now has three to six steps written the same way as the cues, in their own `instructions`
+   field. Exercises programs never use keep the dataset's steps.
 
 **Licensing** (checked December 2026):
 - *free-exercise-db* exercise data, instructions included, is public domain (the Unlicense), so

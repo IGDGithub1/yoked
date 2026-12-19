@@ -14,7 +14,7 @@ final readonly class ExerciseRecord
      * @param list<Muscle>    $secondaryMuscles never includes $primaryMuscle
      * @param list<string>    $aliases        other names that find this exercise
      * @param list<string>    $cues           short coaching points for the gym screen
-     * @param list<string>    $instructions   steps from the source dataset, if any
+     * @param list<string>    $instructions   the step-by-step instructions, if any
      */
     public function __construct(
         public string $slug,

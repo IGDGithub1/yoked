@@ -20,6 +20,8 @@ enum Pattern: string
     case Carry = 'carry';
     case Flexion = 'flexion';
     case Extension = 'extension';
+    /** Twisting the trunk under load, such as a Russian twist or a woodchop. */
+    case Rotation = 'rotation';
     case AntiExtension = 'anti_extension';
     case AntiLateralFlexion = 'anti_lateral_flexion';
     case AntiRotation = 'anti_rotation';

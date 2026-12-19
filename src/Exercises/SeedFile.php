@@ -21,10 +21,12 @@ final class SeedFile
     public const int MAX_TEXT = 1000;
     /** A form cue is read at a glance between sets. */
     public const int MAX_CUE = 80;
+    /** A step of the instructions for an exercise programs use: one or two short sentences. */
+    public const int MAX_STEP = 250;
 
     private const array FIELDS = [
         'slug', 'name', 'category', 'pattern', 'level', 'load_type', 'equipment',
-        'primary_muscles', 'secondary_muscles', 'aliases', 'programmable', 'cues', 'source',
+        'primary_muscles', 'secondary_muscles', 'aliases', 'programmable', 'cues', 'instructions', 'source',
     ];
 
     /** Programs are built from these; mobility and activities are never prescribed. */
@@ -177,7 +179,8 @@ final class SeedFile
         }
 
         $cues = self::cues($row['cues'], $programmable, $problems);
-        [$dataset, $sourceId, $instructions] = self::source($row['source'], $problems);
+        $instructions = self::instructions($row['instructions'], $programmable, $problems);
+        [$dataset, $sourceId] = self::source($row['source'], $problems);
 
         if ($problems !== [] || $category === null || $pattern === null || $loadType === null) {
             return null;
@@ -203,24 +206,26 @@ final class SeedFile
 
     /**
      * `source` is null for exercises written for this app, or the row the exercise came from.
-     * Only its dataset, id and instructions are stored; the rest is provenance for the README.
+     * Only its dataset and id are stored; the rest is provenance for the README.
      *
      * @param list<string> $problems
-     * @return array{?string, ?string, list<string>}
+     * @return array{?string, ?string}
      */
     private static function source(mixed $source, array &$problems): array
     {
         if ($source === null) {
-            return [null, null, []];
+            return [null, null];
         }
         if (!is_array($source)) {
             $problems[] = 'source must be null or an object';
-            return [null, null, []];
+            return [null, null];
+        }
+        if (array_key_exists('instructions', $source)) {
+            $problems[] = 'source.instructions has moved to instructions';
         }
         $dataset = self::text($source['dataset'] ?? null, 'source.dataset', 40, $problems);
         $id = self::text($source['id'] ?? null, 'source.id', 120, $problems);
-        $instructions = self::texts($source['instructions'] ?? [], 'source.instructions', self::MAX_TEXT, $problems);
-        return [$dataset, $id, $instructions];
+        return [$dataset, $id];
     }
 
     /** @param list<string> $problems */
@@ -266,6 +271,41 @@ final class SeedFile
             $seen[self::fold($cue)] = true;
         }
         return $cues;
+    }
+
+    /**
+     * The exercise screen's step-by-step instructions. An exercise programs can use has three to
+     * six steps written for this app, each one or two short sentences ending in a full stop, none
+     * twice. The rest keep their source dataset's steps, which can be longer, or have none.
+     *
+     * @param list<string> $problems
+     * @return list<string>
+     */
+    private static function instructions(mixed $value, bool $programmable, array &$problems): array
+    {
+        $steps = self::texts($value, 'instructions', self::MAX_TEXT, $problems);
+        if (!$programmable) {
+            return $steps;
+        }
+        $count = count($steps);
+        if ($count < 3 || $count > 6) {
+            $problems[] = "a programmable exercise has 3 to 6 steps; there are {$count}";
+        }
+        $seen = [];
+        foreach ($steps as $n => $step) {
+            $number = $n + 1;
+            if (mb_strlen($step) > self::MAX_STEP) {
+                $problems[] = "step {$number} is longer than " . self::MAX_STEP . ' characters';
+            }
+            if ($step !== '' && (!str_ends_with($step, '.') || str_contains($step, "\n"))) {
+                $problems[] = "step {$number} must be one line ending in a full stop";
+            }
+            if (isset($seen[self::fold($step)])) {
+                $problems[] = "step {$number} repeats an earlier step";
+            }
+            $seen[self::fold($step)] = true;
+        }
+        return $steps;
     }
 
     /**

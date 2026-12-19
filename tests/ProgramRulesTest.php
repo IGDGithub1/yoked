@@ -293,7 +293,7 @@ final class ProgramRulesTest extends TestCase
         self::assertSame([], $this->errors($program));
 
         // With every wake-up exercise excluded, there is nothing to ask for.
-        $answers = F::answers(['excluded_exercises' => ['dead-bug', 'bird-dog', 'plank', 'side-plank', 'pallof-press', 'cable-woodchop']]);
+        $answers = F::answers(['excluded_exercises' => ['dead-bug', 'bird-dog', 'plank', 'side-plank', 'pallof-press']]);
         self::assertFalse($this->rules($answers)->wakeUp);
         self::assertTrue($this->rules(F::answers())->wakeUp);
     }

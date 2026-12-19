@@ -18,8 +18,9 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   program screens, and two rounds of changes from the owner's review of the first live program
   on dev (firm days, cardio, big-to-small order; then the days slider, goals with cardio days,
   Tone up, the core wake-up and the bonus session); the owner reviewed the second live program
-  and is happy with it. The form cues are written and checked by code (`database/seed/README.md`).
-  Next: the owner's review of the cues, which finishes step 1.
+  and is happy with it. The form cues and the programmable exercises' step-by-step instructions
+  are written and checked by code, and a second library cleanup is done (`database/seed/README.md`).
+  Next: the owner's review of the cues and steps, which finishes step 1.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.

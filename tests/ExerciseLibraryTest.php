@@ -87,7 +87,9 @@ final class ExerciseLibraryTest extends TestCase
                 'slug' => 'test-press', 'name' => 'Test Press', 'category' => 'strength', 'pattern' => 'vertical_push',
                 'level' => 'beginner', 'load_type' => 'weight', 'equipment' => ['dumbbell'],
                 'primary_muscles' => ['shoulders'], 'secondary_muscles' => ['triceps'], 'aliases' => ['Pressy'],
-                'programmable' => true, 'cues' => ['Stand tall.', 'Press straight up.'], 'source' => null,
+                'programmable' => true, 'cues' => ['Stand tall.', 'Press straight up.'],
+                'instructions' => ['Hold the dumbbells at your shoulders.', 'Press them straight up.', 'Lower them slowly.'],
+                'source' => null,
             ];
 
             $report = (new Seeder($this->db))->seed(SeedFile::parse(json_encode($rows, JSON_THROW_ON_ERROR)));
@@ -138,7 +140,9 @@ final class ExerciseLibraryTest extends TestCase
             'slug' => 'row-press', 'name' => 'Row Press', 'category' => 'strength', 'pattern' => 'horizontal_push',
             'level' => null, 'load_type' => 'weight', 'equipment' => ['barbell', 'bench'],
             'primary_muscles' => ['chest'], 'secondary_muscles' => ['triceps'], 'aliases' => [],
-            'programmable' => false, 'cues' => [], 'source' => ['dataset' => 'test', 'id' => 'Row_Press', 'instructions' => ['Press.']],
+            'programmable' => false, 'cues' => [],
+            'instructions' => ['Lie on the bench under the bar.', 'Lower the bar to your chest.', 'Press it back up.'],
+            'source' => ['dataset' => 'test', 'id' => 'Row_Press'],
         ], ...$changes];
     }
 
@@ -163,7 +167,7 @@ final class ExerciseLibraryTest extends TestCase
         self::assertCount(1, $records);
         self::assertSame('Row Press', $records[0]->name);
         self::assertNull($records[0]->level);
-        self::assertSame(['Press.'], $records[0]->instructions);
+        self::assertSame(['Lie on the bench under the bar.', 'Lower the bar to your chest.', 'Press it back up.'], $records[0]->instructions);
         self::assertSame('Row_Press', $records[0]->sourceId);
     }
 
@@ -222,6 +226,33 @@ final class ExerciseLibraryTest extends TestCase
 
         // An exercise programs never use may have none.
         self::assertCount(1, SeedFile::parse(json_encode([self::row()], JSON_THROW_ON_ERROR)));
+    }
+
+    public function testProgrammableExercisesHaveThreeToSixShortSteps(): void
+    {
+        $cues = ['Brace.', 'Press up.'];
+        $long = str_repeat('Lower the bar slowly ', 12) . 'to your chest.';
+        $problems = self::problems([
+            self::row(['programmable' => true, 'cues' => $cues, 'instructions' => ['Lie down.', 'Press.']]),
+            self::row(['slug' => 'a', 'name' => 'A', 'programmable' => true, 'cues' => $cues,
+                'instructions' => ['Lie down.', $long, 'Press it up', 'lie down.']]),
+            self::row(['slug' => 'b', 'name' => 'B', 'source' => ['dataset' => 'test', 'id' => 'B', 'instructions' => ['Press.']]]),
+        ]);
+
+        self::assertSame([
+            'row-press: a programmable exercise has 3 to 6 steps; there are 2',
+            'a: step 2 is longer than 250 characters',
+            'a: step 3 must be one line ending in a full stop',
+            'a: step 4 repeats an earlier step',
+            'b: source.instructions has moved to instructions',
+        ], $problems);
+
+        // An exercise programs never use keeps its dataset's steps, however long, or has none.
+        $records = SeedFile::parse(json_encode([
+            self::row(['instructions' => [$long, 'Press it up']]),
+            self::row(['slug' => 'c', 'name' => 'C', 'instructions' => []]),
+        ], JSON_THROW_ON_ERROR));
+        self::assertCount(2, $records);
     }
 
     public function testNamesAndAliasesMustPointAtOneExercise(): void
