@@ -23,7 +23,7 @@ Options -Indexes
 # the rule below does apply), and why the service worker is served through PHP, at /sw: one
 # cached for a year could never be replaced.
 <IfModule mod_headers.c>
-    <FilesMatch "\.(js|css|woff2?|png|jpg|jpeg|gif|webp|svg|ico)$">
+    <FilesMatch "\.(js|css|woff2?|png|jpg|jpeg|gif|webp|svg|ico|wasm)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
     <FilesMatch "(^index\.html|\.webmanifest)$">
@@ -36,6 +36,13 @@ Options -Indexes
 
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
+    # The iPhone's barcode reader (app/src/food/zxing.ts). Browsers compile it as it downloads
+    # only when it comes with this type.
+    AddType application/wasm .wasm
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/wasm
 </IfModule>
 
 # No dotfiles over HTTP.

@@ -2,30 +2,61 @@ import { useEffect, useRef, useState } from 'react';
 
 /**
  * The camera, reading a barcode into digits. The server looks the digits up; this only reads
- * them. Browsers with a barcode reader built in (Chrome on Android) use it; elsewhere, for now,
- * the number is typed. The number can always be typed: a crumpled packet will not scan.
+ * them. Browsers with a barcode reader built in (Chrome on Android) use theirs; the others (Safari
+ * on the iPhone) load one the first time Scan is opened (zxing.ts). The number can always be
+ * typed: a crumpled packet will not scan.
  */
+
+/** The barcodes on food: EAN in most of the world, UPC in North America. */
+type Format = 'ean_13' | 'ean_8' | 'upc_a' | 'upc_e';
+const FORMATS: Format[] = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
 
 type Detected = { rawValue?: string };
 type Detector = { detect: (source: HTMLVideoElement) => Promise<Detected[]> };
-type DetectorClass = new (options: { formats: string[] }) => Detector;
+type DetectorClass = {
+  new (options: { formats: Format[] }): Detector;
+  getSupportedFormats?: () => Promise<readonly string[]>;
+};
 
-function detectorClass(): DetectorClass | null {
-  const found = (window as Window & { BarcodeDetector?: DetectorClass }).BarcodeDetector;
-  return typeof found === 'function' && typeof navigator.mediaDevices?.getUserMedia === 'function' ? found : null;
+type Failure = 'refused' | 'camera' | 'reader';
+const FAILURES: Record<Failure, string> = {
+  refused: 'No camera access. Type the number under the barcode instead.',
+  camera: 'The camera did not start. Type the number under the barcode instead.',
+  reader: 'The scanner did not load. Type the number under the barcode instead.',
+};
+
+function canFilm(): boolean {
+  return typeof navigator.mediaDevices?.getUserMedia === 'function';
+}
+
+/** The browser's own reader when it reads food barcodes, else the one loaded on demand. */
+async function findReader(): Promise<DetectorClass> {
+  const built = (window as Window & { BarcodeDetector?: DetectorClass }).BarcodeDetector;
+  if (typeof built === 'function') {
+    try {
+      // Android without Google Play services has the class but no formats.
+      const formats = (await built.getSupportedFormats?.()) ?? FORMATS;
+      if (formats.includes('ean_13')) {
+        return built;
+      }
+    } catch {
+      // Use the loaded one.
+    }
+  }
+  const { loadReader } = await import('./zxing');
+  return loadReader();
 }
 
 export function Scanner({ onCode }: { onCode: (code: string) => void }) {
-  const Reader = detectorClass();
   const video = useRef<HTMLVideoElement>(null);
-  const [status, setStatus] = useState<'starting' | 'scanning' | 'typing'>(Reader ? 'starting' : 'typing');
+  const [status, setStatus] = useState<'starting' | 'scanning' | 'typing'>(canFilm() ? 'starting' : 'typing');
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const found = useRef(onCode);
   found.current = onCode;
 
   useEffect(() => {
-    if (!Reader) {
+    if (!canFilm()) {
       return;
     }
     let stopped = false;
@@ -38,17 +69,32 @@ export function Scanner({ onCode }: { onCode: (code: string) => void }) {
     };
     const start = async () => {
       try {
-        const reader = new Reader({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
-          audio: false,
+        // The camera and the reader start together: on an iPhone the reader is a download.
+        const camera = navigator.mediaDevices
+          .getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false })
+          .then(
+            (s) => {
+              stream = s;
+              if (stopped) {
+                stop();
+              }
+              return s;
+            },
+            (e: unknown) => {
+              throw e instanceof DOMException && e.name === 'NotAllowedError' ? 'refused' : 'camera';
+            },
+          );
+        const reading = findReader().catch(() => {
+          throw 'reader';
         });
+        const [Reader, s] = await Promise.all([reading, camera]);
+        const reader = new Reader({ formats: FORMATS });
         const v = video.current;
         if (stopped || !v) {
           stop();
           return;
         }
-        v.srcObject = stream;
+        v.srcObject = s;
         await v.play();
         setStatus('scanning');
         const look = async () => {
@@ -73,17 +119,13 @@ export function Scanner({ onCode }: { onCode: (code: string) => void }) {
           return;
         }
         stop();
-        setError(
-          e instanceof DOMException && e.name === 'NotAllowedError'
-            ? 'No camera access. Type the number under the barcode instead.'
-            : 'The camera did not start. Type the number under the barcode instead.',
-        );
+        setError(FAILURES[typeof e === 'string' && e in FAILURES ? (e as Failure) : 'camera']);
         setStatus('typing');
       }
     };
     void start();
     return stop;
-  }, [Reader]);
+  }, []);
 
   const digits = typed.replace(/\D/g, '');
   return (
@@ -98,7 +140,7 @@ export function Scanner({ onCode }: { onCode: (code: string) => void }) {
       <p className="muted small" role="status">
         {status === 'starting' && 'Starting the camera…'}
         {status === 'scanning' && 'Point it at the barcode.'}
-        {status === 'typing' && !Reader && 'This browser cannot scan yet. Type the number under the barcode.'}
+        {status === 'typing' && error === null && 'This browser cannot use the camera. Type the number under the barcode.'}
       </p>
       {error !== null && <p className="alert">{error}</p>}
       <form

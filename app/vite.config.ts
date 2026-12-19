@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
 // `npm run dev` serves the app on :5173 and forwards /api to the PHP dev server
 // (`php -S 127.0.0.1:8080 bin/dev-router.php` from the repo root).
 export default defineConfig({
-  plugins: [react(), webManifest()],
+  plugins: [react(), webManifest(), sameZxing()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -19,6 +19,26 @@ export default defineConfig({
     },
   },
 });
+
+/**
+ * The iPhone's barcode reader (src/food/zxing.ts) is barcode-detector's code with zxing-wasm's
+ * .wasm file, which the build serves itself. barcode-detector carries its own copy of the code
+ * that loads the .wasm, made for one version of it: a different version fails on the phone, so
+ * the build stops instead. Upgrade both together.
+ */
+function sameZxing(): Plugin {
+  const version = (path: string) => JSON.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8'));
+  return {
+    name: 'yoked-same-zxing',
+    buildStart() {
+      const wanted = version('./node_modules/barcode-detector/package.json').dependencies['zxing-wasm'];
+      const installed = version('./node_modules/zxing-wasm/package.json').version;
+      if (wanted !== installed) {
+        this.error(`barcode-detector wants zxing-wasm ${wanted}, but ${installed} is installed. Install zxing-wasm@${wanted} --save-exact.`);
+      }
+    },
+  };
+}
 
 /**
  * Writes /manifest.webmanifest, which Android and desktop browsers read to add Yoked to a home

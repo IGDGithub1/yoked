@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { openOnline, signIn, WAITING } from './helpers';
 
 /**
  * Gym mode with no signal (docs/specs/02-gym-mode.md, "Never losing a set" and "Testing"): log
@@ -7,30 +8,6 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
  *
  * tests/e2e/setup.php makes the people below, each with the fixture program started this week.
  */
-
-const PASSWORD = 'offline test passphrase';
-const WAITING = /saved on this phone/;
-
-async function signIn(page: Page, email: string) {
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hi, ');
-}
-
-/**
- * Open the app with a signal, as someone would before going to the gym: signed in, the service
- * worker in charge of the page, and the program and gym data kept on the phone.
- */
-async function openOnline(page: Page, email: string) {
-  await page.goto('/');
-  await signIn(page, email);
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await page.reload();
-  await expect(page.locator('.today-title')).toBeVisible();
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page.waitForLoadState('networkidle');
-}
 
 /** Start the first session on offer: today's, or else the week's first training session. */
 async function startWorkout(page: Page): Promise<string> {

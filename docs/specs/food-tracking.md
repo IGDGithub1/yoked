@@ -1,12 +1,12 @@
 # Food tracking
 
-**Status: approved; batches 1 (the server) and 2 (the screens) built.** Written December 2026; the owner answered the
-questions on December 19, 2026 (under "Decisions" at the end). It is built once the profile
-(`docs/specs/profile.md`) is done, since its targets come from there. The owner asked for it while
-step 2's checkpoint runs: "I'd like to be able to start
-nutrition tracking in this first version. Meal prep and shopping lists can wait for future
-versions, but a way to track calories and macros." It is built from the first version's food
-log (the `classic` branch), which worked well.
+**Status: approved; batches 1 (the server) and 2 (the screens) on dev, batch 3 (no signal and both
+phones) built.** Written December 2026; the owner answered the questions on December 19, 2026
+(under "Decisions" at the end). It is built once the profile (`docs/specs/profile.md`) is done,
+since its targets come from there. The owner asked for it while step 2's checkpoint runs: "I'd like
+to be able to start nutrition tracking in this first version. Meal prep and shopping lists can wait
+for future versions, but a way to track calories and macros." It is built from the first version's
+food log (the `classic` branch), which worked well.
 
 ## Goal
 
@@ -208,6 +208,37 @@ The owner does this on each site before testing food there (noted December 19, 2
 - [ ] Searching needs `anthropic.api_key`, already set on dev for programs.
 
 ## Built
+
+### Batch 3: no signal and both phones
+
+On the branch, December 2026. Batches 1 and 2 went onto dev on December 19.
+
+- **Scanning on the iPhone.** Safari has no barcode reader built in, so the app brings one:
+  ZXing compiled to WebAssembly (`zxing-wasm`, MIT; ZXing-C++ itself is Apache 2.0), behind the
+  same `BarcodeDetector` the browsers have (`barcode-detector`, MIT). `food/zxing.ts` is loaded
+  only when Scan opens on a browser without a reader of its own, or with one that cannot read
+  food barcodes (Android without Google Play services). Chrome on Android keeps its own.
+- **Served by Yoked, never a CDN.** The `.wasm` file (959 KB, about 420 KB compressed) is part of
+  the build, under `/assets/` with a hashed name; `.htaccess` gives it the type browsers need to
+  compile it as it downloads, caches it like the other built files, and compresses it where
+  Apache serves it. The service worker keeps it after the first scan. barcode-detector carries
+  its own copy of the code that loads the `.wasm`, made for one version of it, so the build stops
+  if the two packages disagree (`vite.config.ts`): upgrade them together.
+- **The camera and the reader start together,** since on the iPhone the reader is a download. If
+  it does not load (no signal the first time): "The scanner did not load. Type the number under
+  the barcode instead." Scanning needs a signal for the lookup in any case.
+- **Tests** (`app/e2e/`): food added from usuals with no signal shows on the rings at once,
+  survives a reload, and reaches the server once (`food.spec.ts`); search and a typed barcode add
+  to the day, and the rings match what the server adds up, with search and barcodes answered in
+  the browser, never by Claude or Open Food Facts; and a barcode filmed by Chromium's fake camera
+  is read by the loaded reader, with its `.wasm` from Yoked and nothing fetched from another site
+  (`scan.spec.ts`, the barcode drawn by `barcode.ts`). Chromium on Linux has no reader of its
+  own, so it takes the iPhone's path. `tests/e2e/setup.php` gives two people a profile and
+  yesterday's food, for usuals.
+- **Both phones.** These tests run in Chromium only (this environment has no WebKit). Left for
+  the phones themselves, on dev: on the iPhone, from the home screen, Scan asks for the camera,
+  reads a barcode, and a food added with no signal is sent once back in signal; on Android, the
+  same with Chrome's own reader.
 
 ### Batch 2: the screens
 
