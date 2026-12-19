@@ -866,6 +866,7 @@ header h1:focus {
 .pill {
   flex: none;
   padding: 0.125rem 0.5rem;
+  white-space: nowrap;
   border-radius: 999px;
   background: var(--tint);
   color: var(--violet-ink);
@@ -923,4 +924,57 @@ header h1:focus {
 .session-date {
   display: block;
   font-weight: 400;
+}
+
+/* Option hints: a line under the label. */
+.choice .choice-note {
+  margin-top: 0.125rem;
+  font-weight: 400;
+}
+
+/* How strictly to keep to the days picked: a three-stop slider with its stops named below. */
+.strictness {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.strictness input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--violet);
+}
+
+.strictness-stops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.strictness-stops button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.strictness-stops button:nth-child(2) {
+  text-align: center;
+}
+
+.strictness-stops button:first-child {
+  text-align: left;
+}
+
+.strictness-stops button:last-child {
+  text-align: right;
+}
+
+.strictness-stops .is-on {
+  color: var(--violet-ink);
+  font-weight: 600;
 }

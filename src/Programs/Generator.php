@@ -49,7 +49,7 @@ final class Generator
         $brief = Brief::fromAnswers($answers);
         $candidates = $this->candidates->for($brief);
         $rules = Rules::for($brief, $candidates);
-        return Prompt::generate($brief, $rules, $candidates, Schedule::trainingDays($brief->days, $brief->preferredDays));
+        return Prompt::generate($brief, $rules, $candidates, Schedule::trainingDays($brief->days, $brief->preferredDays, $brief->dayRule));
     }
 
     /**
@@ -88,7 +88,7 @@ final class Generator
             return;
         }
         $rules = Rules::for($brief, $candidates);
-        $days = Schedule::trainingDays($brief->days, $brief->preferredDays);
+        $days = Schedule::trainingDays($brief->days, $brief->preferredDays, $brief->dayRule);
 
         if ($program['revises_id'] !== null) {
             $current = $this->programs->draftOf((int) $program['revises_id']);

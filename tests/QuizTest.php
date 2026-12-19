@@ -19,7 +19,7 @@ final class QuizTest extends TestCase
         'goal'                => 'muscle',
         'experience'          => 'intermediate',
         'days_per_week'       => 4,
-        'preferred_days'      => ['mon', 'tue', 'thu', 'fri'],
+        'preferred_days'      => ['days' => ['mon', 'tue', 'thu', 'fri'], 'rule' => 'only'],
         'session_minutes'     => 60,
         'location'            => 'commercial_gym',
         'equipment'           => ['barbell', 'plate', 'dumbbell', 'rack', 'bench', 'cable_tower'],
@@ -214,7 +214,8 @@ final class QuizTest extends TestCase
 
         $answers = $data['answers'];
         self::assertIsArray($answers);
-        self::assertSame(['mon', 'fri'], $answers['preferred_days'], 'in week order');
+        // A plain list of days, as the first version of the quiz saved them, means only those days.
+        self::assertSame(['days' => ['mon', 'fri'], 'rule' => 'only'], $answers['preferred_days'], 'in week order');
         self::assertSame(['barbell', 'dumbbell'], $answers['equipment'], 'in checklist order');
         self::assertSame(['chest', 'legs'], $answers['focus'], 'in option order');
         self::assertSame(['pull-up', 'back-squat'], $answers['excluded_exercises'], 'in the order picked');
@@ -261,13 +262,16 @@ final class QuizTest extends TestCase
         $b = $this->signedIn();
         $b->put('quiz', ['answers' => ['days_per_week' => 4]]);
 
+        $message = 'Pick at least 4 days, since you train 4 days a week. Or choose “Any day, these first”, or pick none if any day works.';
         $r = $b->put('quiz', ['answers' => ['preferred_days' => ['mon', 'tue', 'wed']]]);
         self::assertSame(400, $r->status);
-        self::assertSame(
-            ['preferred_days' => 'Pick at least 4 days, since you train 4 days a week, or pick none if any day works.'],
-            self::data($r)['fields'],
-        );
-        self::assertSame(200, $b->put('quiz', ['answers' => ['preferred_days' => ['mon', 'tue', 'wed', 'fri']]])->status);
+        self::assertSame(['preferred_days' => $message], self::data($r)['fields']);
+        $mostly = $b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['mon', 'tue', 'wed'], 'rule' => 'mostly']]]);
+        self::assertSame(['preferred_days' => $message], self::data($mostly)['fields'], 'mostly keeps training on the days picked');
+        // With any day allowed, three picked days come first and the fourth goes elsewhere.
+        $any = $b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['mon', 'tue', 'wed'], 'rule' => 'any']]]);
+        self::assertSame(200, $any->status, $any->body);
+        self::assertSame(200, $b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['mon', 'tue', 'wed', 'fri'], 'rule' => 'only']]])->status);
 
         // Training more days later is saved, and the days question is asked again.
         $more = $b->put('quiz', ['answers' => ['days_per_week' => 5]]);
@@ -300,6 +304,50 @@ final class QuizTest extends TestCase
         self::assertSame(200, $fewer->status, $fewer->body);
         self::assertSame(['cardio'], self::data($fewer)['missing']);
         self::assertFalse(self::data($fewer)['complete']);
+
+        // Unless they may go on another day.
+        $mostly = $b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['mon', 'tue', 'thu', 'fri'], 'rule' => 'mostly']]]);
+        self::assertSame(200, $mostly->status, $mostly->body);
+        self::assertTrue(self::data($mostly)['complete']);
+    }
+
+    public function testTheDaysAnswerSaysHowStrictlyToKeepToThem(): void
+    {
+        $b = $this->signedIn();
+        $question = null;
+        foreach (self::data($b->get('quiz'))['questions'] as $q) {
+            if ($q['id'] === 'preferred_days') {
+                $question = $q;
+            }
+        }
+        self::assertIsArray($question);
+        self::assertSame(['only', 'mostly', 'any'], array_column($question['rules'], 'value'));
+        self::assertSame('only', $question['default_rule']);
+        foreach ($question['rules'] as $rule) {
+            self::assertNotSame('', $rule['hint'], "{$rule['value']} says what it means");
+        }
+
+        $saved = self::data($b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['sat', 'mon'], 'rule' => 'any']]]));
+        self::assertSame(['days' => ['mon', 'sat'], 'rule' => 'any'], $saved['answers']['preferred_days']);
+        $noRule = self::data($b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['tue']]]]));
+        self::assertSame(['days' => ['tue'], 'rule' => 'only'], $noRule['answers']['preferred_days']);
+
+        $badRule = $b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['mon'], 'rule' => 'sometimes']]]);
+        self::assertSame(['preferred_days' => 'Choose how strictly to keep to these days.'], self::data($badRule)['fields']);
+        $extra = $b->put('quiz', ['answers' => ['preferred_days' => ['days' => ['mon'], 'rule' => 'only', 'also' => 1]]]);
+        self::assertSame(['preferred_days' => 'Choose from the options shown.'], self::data($extra)['fields']);
+    }
+
+    public function testGoalsSayWhatTheyMean(): void
+    {
+        $goal = self::data($this->signedIn()->get('quiz'))['questions'][0];
+        self::assertSame('goal', $goal['id']);
+        self::assertSame(
+            ['Build muscle', 'Tone up', 'Get stronger', 'Lose weight', 'Improve my cardio', 'All-round fitness'],
+            array_column($goal['options'], 'label'),
+        );
+        self::assertSame('Leaner and firmer, without bulking up.', $goal['options'][1]['hint']);
+        self::assertSame(['muscle', 'tone', 'strength', 'fat_loss', 'endurance', 'general'], array_column($goal['options'], 'value'));
     }
 
     public function testSavedAnswersThatNoLongerFitAreDroppedWhenRead(): void

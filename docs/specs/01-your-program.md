@@ -52,10 +52,10 @@ validates the answers, so the app and the prompt can never disagree about them.
 
 | # | Question | Answer | What it changes |
 |---|---|---|---|
-| 1 | What is your main goal? | One of: build muscle, get stronger, lose fat and keep muscle, general fitness | Rep ranges, rest, exercise order |
+| 1 | What is your main goal? | One of: build muscle, tone up, get stronger, lose weight, improve my cardio, all-round fitness; each with a one-line description | Rep ranges, rest, exercise order; how many of the days are cardio days |
 | 2 | How long have you been training consistently? | Under 6 months, 6 months to 2 years, over 2 years | Volume limits, exercise difficulty, week-to-week scheme |
 | 3 | How many days a week can you train? | 2 to 6 | Number of sessions; the split |
-| 4 | Which days can you train? | Weekday picker, optional; at least as many days as question 3 | The only days sessions go on |
+| 4 | Which days can you train? | Weekday picker, optional, and how strictly to keep to them: only these days, mostly these days, any day with these first | Which days sessions go on |
 | 5 | How long can a session be? | 30, 45, 60, 75, or 90 minutes | Exercises and sets per session (checked by code) |
 | 6 | Where do you train? | Commercial gym, home gym, minimal equipment | Starting equipment list for question 7 |
 | 7 | What equipment do you have? | Checklist, filled in from question 6 | Which exercises are allowed (checked by code) |
@@ -63,7 +63,7 @@ validates the answers, so the app and the prompt can never disagree about them.
 | 9 | Any exercises you will not do? | Pick from the library, optional | Hard exclusions (checked by code) |
 | 10 | Any exercises you love? | Pick from the library, optional | Preferences Claude tries to keep |
 | 11 | Anything to focus on? | Up to two: chest, back, shoulders, arms, glutes, legs, core | Extra volume for those areas |
-| 12 | Do you want cardio too? | No cardio, a short finish at the end of some sessions, or easy sessions on free days | Cardio slots |
+| 12 | Any extra cardio? | No extra cardio, a short finish at the end of some sessions, or easy sessions on days off | Cardio on top of what the goal includes |
 | 13 | Weights in pounds or kilograms? | lb or kg | Display only; saved to the account |
 | 14 | Anything else your coach should know? | Free text, optional | Passed to Claude as written |
 
@@ -96,13 +96,32 @@ in `src/Quiz/`); the app draws its screens from `GET /api/quiz`.
   and the quiz sends the person back to the later question; no program is made until it fits.
   Changed because the first live program put a cardio session on Sunday for someone who had
   picked Monday to Friday, and gave them six days when they had asked for four.
+- **How strictly to keep to the days** (December 2026, from the owner's second review). The days
+  screen has a three-stop slider under the day picker; the answer is saved as
+  `{"days": [...], "rule": "only" | "mostly" | "any"}`, and a plain list saved before the change
+  reads as "only".
+  - *Only these days* (the default): nothing goes on any other day.
+  - *Mostly these days*: sessions stay on the picked days; an optional extra (an easy cardio
+    session, the bonus session) may go on another day.
+  - *Any day, these first*: the picked days come first, but sessions can move to give better
+    rest.
+
+  The clash checks above apply to "only". With "mostly", fewer picked days than training days is
+  still refused, but easy cardio can go on other days. With "any", neither is refused.
+- **Goals say what they mean.** Each goal has a one-line description under its name. "Lose fat
+  and keep muscle" became *Lose weight* and "General fitness" became *All-round fitness* (the
+  saved values did not change), *Tone up* is new, and *Improve my cardio* stays. The cardio
+  question now asks only about cardio on top of what the goal includes. The questions are
+  version 2 (`Questions::VERSION`).
 
 ## What a program is
 
 A program is a **template plus a schedule**, not four copies of every week.
 
 - **Sessions** (A, B, C, ...): one per training day per week. Each has a name ("Upper A"),
-  a focus, and an ordered list of **slots**.
+  a focus, and an ordered list of **slots**. A session is a lifting session or, for goals that
+  include cardio, a **cardio day**; cardio days count among the training days. Optional extras
+  sit outside the count: easy cardio sessions, and a **bonus session** in the hardest week.
 - **Slots:** one exercise each, with sets, a rep range (or a time range), an effort target
   (reps in reserve), rest, an optional coaching note, and an optional superset group. **Each slot
   has a permanent id.** In step 2, logs attach to slot ids; in step 3, edits change a slot and
@@ -120,6 +139,10 @@ A program is a **template plus a schedule**, not four copies of every week.
 
   Week 1 is calibration in every scheme: the user picks weights that leave the target reps in
   reserve. Step 2 records them; step 3 progresses from them.
+
+  Cardio days build the same way. Claude writes them as the hardest week (week 3, or week 4 for
+  beginners); code makes the weeks before it a little shorter, or a round or two fewer, and the
+  lighter week shorter and easier.
 - **Schedule:** code assigns sessions to the user's chosen days, spreading them so the same
   muscles are not trained on back-to-back days where it can avoid it.
 
@@ -177,12 +200,21 @@ to 4 minutes after its response, writing a heartbeat every 10 seconds.
 
 ### Validation rules (code)
 
-- Exactly as many training sessions as the training days chosen. With easy cardio sessions
-  asked for, 1 or 2 of them as well, never more than the picked days left without training; they
-  hold only cardio exercises.
+- Exactly as many sessions as training days, each marked lifting or cardio. The number of
+  cardio days comes from the goal and the days a week (see "Built"); at least one session lifts.
+  Cardio days and easy cardio sessions hold 1 to 4 cardio exercises and nothing else.
+- With easy cardio sessions asked for, 1 or 2 of them as well, never more than there are days
+  free for them.
+- A bonus session only where one is allowed (see "Built"). Leaving it out is not an error, so a
+  repair round is never spent on it.
+- **Core wake-up.** Every lifting session opens with one easy stability core exercise (a dead
+  bug, bird dog or plank: beginner-level anti-extension, anti-rotation or anti-lateral-flexion),
+  1 or 2 sets, on its own rather than in a superset. Any other core work goes after the squats,
+  hinges and lunges, and after the main lifts unless it is paired in a superset with an
+  upper-body exercise. (Added December 2026, from the owner's second review.)
 - Every exercise is in the candidate list. No exercise twice in one session. 2 to 10 exercises
-  a session.
-- Sets 1 to 6 per slot, minimum not above maximum. The target's unit comes from the exercise:
+  in a lifting session.
+- Sets 1 to 6 per slot (cardio up to 10 rounds), minimum not above maximum. The target's unit comes from the exercise:
   reps 1 to 30; holds 10 to 180 seconds (cardio 30 to 3,600); carries and sprints 10 to 400
   metres. Rest 30 to 300 seconds. Effort target 0 to 4 reps in reserve, required for reps and
   left empty for cardio.
@@ -191,13 +223,14 @@ to 4 minutes after its response, writing a heartbeat every 10 seconds.
   5 minutes of warm-up, then for each slot: 1.5 minutes to set up, its sets (45 seconds each for
   reps, the target time for a timed set), and rest between sets. A superset rests once between
   rounds. (Constants tuned with the users in the checkpoint.)
-- **Cardio** follows the answer: none means none; a finisher means one cardio exercise at the
-  end of at least one training session; separate sessions mean none in training sessions.
+- **Cardio in lifting sessions** follows the answer: a finisher (asked for, or part of Tone up)
+  means one cardio exercise at the end of at least one lifting session; otherwise lifting
+  sessions hold no cardio.
 - **Weekly volume.** Hard sets per muscle group per week stay inside a band by experience: under
   6 months 6 to 12, then 8 to 16, then over 2 years 10 to 20. See "Built" below for how sets are
   counted and how the lower limit scales. The lower limit applies to chest, back, shoulders,
   quadriceps, hamstrings and glutes; arms, calves and core have only the upper limit. A focus
-  area may go 4 sets higher.
+  area may go 4 sets higher. Only lifting sessions count, and the core wake-up does not.
 - **Big before small.** In a session, an isolation exercise never comes before a compound lift
   (squat, hinge, lunge, push or pull) that works the same muscle group, as its main or a
   secondary muscle: rows before curls, presses before raises, squats before leg extensions.
@@ -240,7 +273,7 @@ and runs on every deploy after migrations.
 | `exercise_aliases` | other names for an exercise |
 | `quiz_answers` | the user's current answers (JSON, with a schema version) |
 | `programs` | user, status (generating, draft, failed, active, archived), the answers it was made from, rationale, start date, the draft it revises, prompt version, error |
-| `program_sessions` | program, code (A, B, ...), name, focus, position, weekday |
+| `program_sessions` | program, code (A, B, ...), kind (training or cardio), whether it is optional, the one week it belongs to (the bonus session), name, focus, position, weekday |
 | `program_slots` | session, position, exercise, sets, rep or time range, effort target, rest, note, superset group, reason. The id is permanent |
 | `ai_calls` | user, purpose, model, status, input / output / cache tokens, cost, duration, request id, stop reason, error |
 
@@ -267,9 +300,11 @@ starts editing individual weeks.
   so the suite never calls Claude and never costs money.
 - Validation rules each have tests with small hand-written programs, including the failure path
   and the repair round.
-- `bin/program.php --email=... --dry-run` prints the exact prompt, the candidate count, and a
-  token count (the free token-counting endpoint) without generating.
-- The first live generations happen on dev, with your go-ahead.
+- `bin/program.php --email=... --dry-run` prints the exact prompt and schema without sending
+  anything. To try a prompt change offline, a stand-in coach (a subagent) writes a program from
+  that printout, and `bin/program.php --email=... --check=reply.json` runs the same checks a
+  reply from Claude gets.
+- Every live generation happens on dev, run by the owner by hand. Nothing else calls the API.
 
 ## Cost
 
@@ -296,16 +331,41 @@ December 2026. What the code does where the plan above left a choice, and where 
   equipment or exclusions) has no lower limit.
 - **Muscle groups:** back is lats, middle back and traps; core is abdominals and lower back;
   arms are biceps and triceps; the legs focus means quadriceps, hamstrings and calves.
-- **Days.** Nothing goes on a day the person did not pick (none picked means any day). Code
-  picks training days from the picked days: all of them when the count matches, otherwise the
-  set with the fewest back-to-back days, then the shortest run of days in a row (so four of
-  Monday to Friday is Mon, Tue, Thu, Fri, not three in a row), then the widest spacing. Sessions
-  are then put on days so that consecutive days share as few muscle groups as possible. Training
-  sessions are lettered in day order (A, B, C).
-- **Easy cardio sessions** go only on picked days without training: one or two, never more than
-  there are such days. The app shows them as optional, without a letter, and says what the week
-  holds ("4 training days, plus 1 optional easy cardio day"). Their screen has no week tabs and
-  none of the lifting advice: they are the same every week.
+- **Days.** With "only" or "mostly", training days come from the picked days (none picked means
+  any day): all of them when the count matches, otherwise the set with the fewest back-to-back
+  days, then the shortest run of days in a row (so four of Monday to Friday is Mon, Tue, Thu,
+  Fri, not three in a row), then the widest spacing. With "any", code chooses from the whole
+  week, and a day that was not picked costs as much as one pair of back-to-back days, so a
+  session moves off the picked days only to avoid more of them. Sessions are then put on days so
+  that consecutive days share as few muscle groups as possible (cardio days count as sharing
+  none). Training sessions are lettered in day order (A, B, C).
+- **Cardio days by goal.** Code sets how many of the training days are cardio days; Claude chooses
+  within the range and writes them as the hardest week.
+
+  | Goal | 2 days | 3 days | 4 days | 5 days | 6 days |
+  |---|---|---|---|---|---|
+  | Lose weight | 0 or 1 | 1 | 1 or 2 | 2 | 2 or 3 |
+  | Improve my cardio | 1 | 2 | 2 | 3 | 4 |
+  | All-round fitness | 0 | 1 | 1 | 1 or 2 | 2 |
+  | Build muscle, tone up, get stronger | 0 | 0 | 0 | 0 | 0 |
+
+  With no cardio equipment there are no cardio days. The lower volume limit scales with lifting
+  days only (the days a week less the most cardio days), and *Improve my cardio* has no lower
+  limit. Cardio days take the warm-up into their time like lifting sessions.
+- **Tone up** lifts on every training day: 8 to 15 reps, a moderate amount of work, supersets to
+  keep the pace up, and a short cardio finish in at least one session. The rationale explains
+  that a toned look is muscle plus less fat.
+- **Easy cardio sessions** go on days without training: with "only", picked days only, one or two,
+  never more than there are such days; with "mostly" or "any", any day, picked days first. The
+  app shows them as optional, without a letter, and says what the week holds ("4 training days:
+  2 lifting, 2 cardio. Plus 1 optional easy cardio day"). Their screen has no week tabs and none
+  of the lifting advice: they are the same every week.
+- **The bonus session** is one optional extra session in the hardest week (week 3), for people
+  training 6 months or more who chose "mostly" or "any" (or picked no days), when the week has a
+  day free for it. It goes on a day without a session, a picked day if there is one, as far from
+  the training days as it can be. The app shows it only in week 3, marked "Bonus"; its own
+  screen says it is optional. The prompt asks for one when it is allowed; a program without one
+  is still valid. A cardio bonus counts the warm-up, like a cardio day.
 - **Revisions are new drafts.** "Not quite" makes a new draft from the old one and the note; the
   old draft is archived once the new one is saved, and stays as it was if the revision fails.
   Slot ids are new in each draft. They are permanent from the moment a program is started.
@@ -323,7 +383,7 @@ December 2026. What the code does where the plan above left a choice, and where 
 - **Start:** "Next week" starts on the coming Monday; "this week" on this week's Monday, so a
   program started midweek shows the days already gone. Starting archives the previous active
   program and any other drafts.
-- **The prompt** is versioned (`Prompt::VERSION`) and stored on each program. The user's own
+- **The prompt** is versioned (`Prompt::VERSION`, now 3) and stored on each program. The user's own
   words (the limitations note and other notes) go in tags, with `<` and `>` replaced, so they
   cannot close the tag. `bin/program.php --email=... --dry-run` prints it.
 

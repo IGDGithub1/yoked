@@ -12,6 +12,10 @@ use Yoked\Quiz\Cardio;
  */
 final class Validator
 {
+    private const int LIFTING = 0;
+    private const int CARDIO_DAY = 1;
+    private const int EASY = 2;
+
     /**
      * @param array<string, Candidate> $candidates
      * @return list<string>
@@ -22,8 +26,20 @@ final class Validator
 
         $count = count($draft->sessions);
         if ($count !== $rules->sessions) {
-            $errors[] = "There are {$count} training sessions; write exactly {$rules->sessions}, one for each training day.";
+            $errors[] = "There are {$count} sessions; write exactly {$rules->sessions}, one for each training day.";
         }
+        [$minDays, $maxDays] = $rules->cardioDays;
+        $cardioDays = count($draft->cardioDays());
+        if ($maxDays === 0 && $cardioDays > 0) {
+            $errors[] = 'This program has no cardio days: make every session in sessions a lifting session.';
+        } elseif ($cardioDays < $minDays || $cardioDays > $maxDays) {
+            $errors[] = ($minDays === $maxDays ? "Make exactly {$minDays}" : "Make {$minDays} to {$maxDays}")
+                . " of the sessions cardio days (kind \"cardio\"); there are {$cardioDays}.";
+        }
+        if ($count > 0 && $draft->lifting() === []) {
+            $errors[] = 'Make at least one of the sessions a lifting session.';
+        }
+
         [$minCardio, $maxCardio] = $rules->cardioSessions();
         $cardioCount = count($draft->cardioSessions);
         if ($maxCardio === 0 && $cardioCount > 0) {
@@ -36,18 +52,34 @@ final class Validator
                 : "Write {$minCardio} to {$maxCardio} cardio sessions in cardio_sessions; there are {$cardioCount}.";
         }
 
+        // A bonus session the message asked for but the reply left out is not worth a repair
+        // round: the program is complete without it.
+        if ($draft->bonus !== null && !$rules->bonus) {
+            $errors[] = 'bonus_session must be null: this program has no bonus session.';
+        }
+
         $finishers = 0;
         foreach ($draft->sessions as $i => $session) {
             $where = sprintf('Session %d ("%s")', $i + 1, $session->name);
-            self::session($session, $where, false, $rules, $candidates, $errors);
-            $finishers += self::cardioSlots($session, $where, $rules, $candidates, $errors);
+            self::session($session, $where, $session->isCardio() ? self::CARDIO_DAY : self::LIFTING, $rules, $candidates, $errors);
+            if (!$session->isCardio()) {
+                $finishers += self::cardioSlots($session, $where, $rules, $candidates, $errors);
+            }
         }
         foreach ($draft->cardioSessions as $i => $session) {
             $where = sprintf('Cardio session %d ("%s")', $i + 1, $session->name);
-            self::session($session, $where, true, $rules, $candidates, $errors);
+            self::session($session, $where, self::EASY, $rules, $candidates, $errors);
         }
-        if ($rules->cardio === Cardio::Finisher && $finishers === 0 && $draft->sessions !== []) {
-            $errors[] = 'A cardio finisher was asked for: end at least one training session with one cardio exercise.';
+        if ($draft->bonus !== null && $rules->bonus) {
+            $where = sprintf('The bonus session ("%s")', $draft->bonus->name);
+            self::session($draft->bonus, $where, $draft->bonus->isCardio() ? self::CARDIO_DAY : self::LIFTING, $rules, $candidates, $errors);
+            if (!$draft->bonus->isCardio()) {
+                self::cardioSlots($draft->bonus, $where, $rules, $candidates, $errors);
+            }
+        }
+        if ($rules->finishers() && $finishers === 0 && $draft->lifting() !== []) {
+            $errors[] = ($rules->cardio === Cardio::Finisher ? 'A cardio finisher was asked for' : 'Tone up includes a cardio finisher')
+                . ': end at least one lifting session with one cardio exercise.';
         }
 
         foreach (self::volume($draft, $candidates) as $group => $sets) {
@@ -83,9 +115,10 @@ final class Validator
     }
 
     /**
-     * Weekly sets per counted group, from the training sessions' strength and core exercises:
+     * Weekly sets per counted group, from the lifting sessions' strength and core exercises:
      * `direct` counts sets of exercises whose main muscle is in the group, `total` adds half the
-     * sets of those that work it as a secondary muscle.
+     * sets of those that work it as a secondary muscle. The core wake-up that opens a session and
+     * the optional bonus session are not counted.
      *
      * @param array<string, Candidate> $candidates
      * @return array<string, array{direct: float, total: float}>
@@ -96,10 +129,10 @@ final class Validator
         foreach (MuscleGroup::cases() as $group) {
             $volume[$group->value] = ['direct' => 0.0, 'total' => 0.0];
         }
-        foreach ($draft->sessions as $session) {
-            foreach ($session->slots as $slot) {
+        foreach ($draft->lifting() as $session) {
+            foreach ($session->slots as $j => $slot) {
                 $candidate = $candidates[$slot->exercise] ?? null;
-                if ($candidate === null || $candidate->isCardio()) {
+                if ($candidate === null || $candidate->isCardio() || ($j === 0 && $candidate->isWakeUp())) {
                     continue;
                 }
                 $primary = $candidate->primaryGroup();
@@ -160,13 +193,68 @@ final class Validator
     }
 
     /**
+     * A lifting session opens with a core wake-up: one easy stability exercise for a set or two,
+     * on its own. Harder core work comes later: never before a squat, hinge or lunge, and, unless
+     * it is in a superset, never before any compound lift.
+     *
+     * @param array<string, Candidate> $candidates
+     * @param list<string> $errors
+     */
+    private static function core(DraftSession $session, string $where, array $candidates, bool $wakeUp, array &$errors): void
+    {
+        $first = $session->slots[0] ?? null;
+        $candidate = $first === null ? null : ($candidates[$first->exercise] ?? null);
+        if ($first === null || $candidate === null) {
+            return;
+        }
+        // With no exercise for it (all excluded or out of reach), there is no wake-up to ask for.
+        $opener = $candidate->isWakeUp();
+        if ($wakeUp && !$opener) {
+            $errors[] = "{$where}: open with a core wake-up, such as a dead bug, bird dog or plank (category core, movement "
+                . "pattern anti extension, anti rotation or anti lateral flexion, level beginner). {$candidate->name} is first.";
+        } elseif ($opener) {
+            if ($first->sets > Rules::MAX_WAKE_UP_SETS) {
+                $errors[] = "{$where}: the core wake-up ({$candidate->name}) is 1 or 2 sets; there are {$first->sets}.";
+            }
+            if ($first->superset !== null) {
+                $errors[] = "{$where}: the core wake-up ({$candidate->name}) stands alone. Take it out of superset {$first->superset}.";
+            }
+        }
+
+        $core = null;
+        $alone = null;
+        foreach (array_slice($session->slots, $opener ? 1 : 0) as $slot) {
+            $candidate = $candidates[$slot->exercise] ?? null;
+            if ($candidate === null) {
+                continue;
+            }
+            if ($candidate->isCompound()) {
+                if ($core !== null && $candidate->isLowerCompound()) {
+                    $errors[] = "{$where}: {$core} comes before {$candidate->name}. Core work after the wake-up goes after the squats, hinges and lunges.";
+                    return;
+                }
+                if ($alone !== null) {
+                    $errors[] = "{$where}: {$alone} comes before {$candidate->name}. Put core work after the main lifts, or pair it in a superset with an upper-body exercise.";
+                    return;
+                }
+            }
+            if ($candidate->isCore()) {
+                $core ??= $candidate->name;
+                if ($slot->superset === null) {
+                    $alone ??= $candidate->name;
+                }
+            }
+        }
+    }
+
+    /**
      * @param array<string, Candidate> $candidates
      * @param list<string> $errors
      */
     private static function session(
         DraftSession $session,
         string $where,
-        bool $cardioSession,
+        int $kind,
         Rules $rules,
         array $candidates,
         array &$errors,
@@ -181,7 +269,7 @@ final class Validator
         }
 
         $count = count($session->slots);
-        [$min, $max] = $cardioSession ? [1, Rules::MAX_CARDIO_EXERCISES] : [Rules::MIN_EXERCISES, Rules::MAX_EXERCISES];
+        [$min, $max] = $kind === self::LIFTING ? [Rules::MIN_EXERCISES, Rules::MAX_EXERCISES] : [1, Rules::MAX_CARDIO_EXERCISES];
         if ($count < $min || $count > $max) {
             $errors[] = "{$where} has {$count} exercises; it needs {$min} to {$max}.";
         }
@@ -199,8 +287,8 @@ final class Validator
                 $errors[] = "{$at}: already in this session. Use each exercise once per session.";
             }
             $seen[$slot->exercise] = true;
-            if ($cardioSession && !$candidate->isCardio()) {
-                $errors[] = "{$at}: cardio sessions hold only cardio exercises.";
+            if ($kind !== self::LIFTING && !$candidate->isCardio()) {
+                $errors[] = "{$at}: a cardio session holds only cardio exercises.";
             }
             self::slot($slot, $candidate, $at, $errors);
             $estimate[] = [
@@ -213,9 +301,13 @@ final class Validator
         }
 
         self::supersets($session, $where, $errors);
-        self::order($session, $where, $candidates, $errors);
+        if ($kind === self::LIFTING) {
+            self::order($session, $where, $candidates, $errors);
+            self::core($session, $where, $candidates, $rules->wakeUp, $errors);
+        }
 
-        $seconds = Estimate::seconds($estimate, warmUp: !$cardioSession);
+        // Easy cardio is its own warm-up; lifting and cardio days get one.
+        $seconds = Estimate::seconds($estimate, warmUp: $kind !== self::EASY);
         if ($seconds > $rules->secondsLimit()) {
             $errors[] = sprintf(
                 '%s is estimated at %d minutes; the limit is %d. Use fewer exercises or sets, or shorter rest.',
@@ -229,8 +321,9 @@ final class Validator
     /** @param list<string> $errors */
     private static function slot(DraftSlot $slot, Candidate $candidate, string $at, array &$errors): void
     {
-        if ($slot->sets < Rules::MIN_SETS || $slot->sets > Rules::MAX_SETS) {
-            $errors[] = "{$at}: {$slot->sets} sets; use " . Rules::MIN_SETS . ' to ' . Rules::MAX_SETS . '.';
+        $maxSets = $candidate->isCardio() ? Rules::MAX_CARDIO_SETS : Rules::MAX_SETS;
+        if ($slot->sets < Rules::MIN_SETS || $slot->sets > $maxSets) {
+            $errors[] = "{$at}: {$slot->sets} sets; use " . Rules::MIN_SETS . " to {$maxSets}.";
         }
 
         $unit = $candidate->unit();
@@ -310,10 +403,8 @@ final class Validator
         if ($cardio === []) {
             return 0;
         }
-        if ($rules->cardio !== Cardio::Finisher) {
-            $errors[] = $rules->cardio === Cardio::None
-                ? "{$where}: no cardio was asked for; take out the cardio exercise."
-                : "{$where}: cardio goes in cardio_sessions, not in training sessions.";
+        if (!$rules->finishers()) {
+            $errors[] = "{$where}: no cardio finisher was asked for, so a lifting session has no cardio. Take out the cardio exercise.";
             return 0;
         }
         if (count($cardio) > 1 || $cardio[0] !== count($session->slots) - 1) {

@@ -5,20 +5,34 @@ declare(strict_types=1);
 namespace Yoked\Programs;
 
 /**
- * A program as Claude wrote it: a rationale, the training sessions of one week, and any
- * separate cardio sessions. Nothing here is trusted until the Validator has passed it.
+ * A program as Claude wrote it: a rationale, the sessions of one week (one for each training
+ * day, lifting or cardio), any optional easy cardio sessions, and any optional bonus session for
+ * the hardest week. Nothing here is trusted until the Validator has passed it.
  */
 final readonly class Draft
 {
     /**
      * @param list<DraftSession> $sessions
-     * @param list<DraftSession> $cardioSessions
+     * @param list<DraftSession> $cardioSessions optional easy cardio, all of kind cardio
      */
     public function __construct(
         public string $rationale,
         public array $sessions,
         public array $cardioSessions,
+        public ?DraftSession $bonus = null,
     ) {
+    }
+
+    /** @return list<DraftSession> */
+    public function lifting(): array
+    {
+        return array_values(array_filter($this->sessions, static fn(DraftSession $s): bool => !$s->isCardio()));
+    }
+
+    /** @return list<DraftSession> the cardio days among the training days */
+    public function cardioDays(): array
+    {
+        return array_values(array_filter($this->sessions, static fn(DraftSession $s): bool => $s->isCardio()));
     }
 
     /**
@@ -37,12 +51,14 @@ final readonly class Draft
         if (!is_string($rationale)) {
             $errors[] = 'rationale is missing.';
         }
-        $sessions = self::sessions($data['sessions'] ?? null, 'sessions', $errors);
-        $cardio = self::sessions($data['cardio_sessions'] ?? [], 'cardio_sessions', $errors);
+        $sessions = self::sessions($data['sessions'] ?? null, 'sessions', true, $errors);
+        $cardio = self::sessions($data['cardio_sessions'] ?? [], 'cardio_sessions', false, $errors);
+        $bonus = $data['bonus_session'] ?? null;
+        $bonus = $bonus === null ? [] : self::sessions([$bonus], 'bonus_session', true, $errors);
         if ($errors !== []) {
             throw new InvalidDraft($errors);
         }
-        return new self((string) $rationale, $sessions, $cardio);
+        return new self((string) $rationale, $sessions, $cardio, $bonus[0] ?? null);
     }
 
     /** @return array<string, mixed> in the shape of the output schema */
@@ -51,15 +67,19 @@ final readonly class Draft
         return [
             'rationale'       => $this->rationale,
             'sessions'        => array_map(static fn(DraftSession $s): array => $s->toArray(), $this->sessions),
-            'cardio_sessions' => array_map(static fn(DraftSession $s): array => $s->toArray(), $this->cardioSessions),
+            'cardio_sessions' => array_map(static fn(DraftSession $s): array => $s->toArray(withKind: false), $this->cardioSessions),
+            'bonus_session'   => $this->bonus?->toArray(),
         ];
     }
 
     /**
+     * Sessions in a list. With $withKind each says whether it is lifting or cardio; without, all
+     * are cardio.
+     *
      * @param list<string> $errors
      * @return list<DraftSession>
      */
-    private static function sessions(mixed $value, string $key, array &$errors): array
+    private static function sessions(mixed $value, string $key, bool $withKind, array &$errors): array
     {
         if (!is_array($value) || !array_is_list($value)) {
             $errors[] = "{$key} must be a list.";
@@ -67,7 +87,7 @@ final readonly class Draft
         }
         $sessions = [];
         foreach ($value as $i => $session) {
-            $where = "{$key}[{$i}]";
+            $where = $key === 'bonus_session' ? $key : "{$key}[{$i}]";
             if (!is_array($session) || !is_string($session['name'] ?? null) || !is_string($session['focus'] ?? null)
                 || !is_array($session['exercises'] ?? null) || !array_is_list($session['exercises'])) {
                 $errors[] = "{$where} needs name, focus and a list of exercises.";
@@ -82,7 +102,15 @@ final readonly class Draft
                 }
                 $slots[] = $parsed;
             }
-            $sessions[] = new DraftSession($session['name'], $session['focus'], $slots);
+            $kind = DraftSession::CARDIO;
+            if ($withKind) {
+                $kind = $session['kind'] ?? null;
+                if (!in_array($kind, [DraftSession::LIFTING, DraftSession::CARDIO], true)) {
+                    $errors[] = "{$where}: kind must be \"lifting\" or \"cardio\".";
+                    continue;
+                }
+            }
+            $sessions[] = new DraftSession($session['name'], $session['focus'], $slots, $kind);
         }
         return $sessions;
     }

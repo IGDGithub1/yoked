@@ -165,7 +165,16 @@ function Home({
 
   let body: ReactNode;
   if (program === null) {
-    body = <Ready quiz={quiz} failure={failure} error={error} busy={busy} onMake={make} />;
+    body = (
+      <Ready
+        quiz={quiz}
+        failure={failure}
+        error={error}
+        busy={busy}
+        onMake={make}
+        onChangeAnswers={onChangeAnswers}
+      />
+    );
   } else if (program.status === 'generating') {
     body = <Making revision={program.revises_id !== null} />;
   } else if (program.status === 'draft') {
@@ -218,19 +227,21 @@ function Home({
   );
 }
 
-/** Answers in, no program yet: one button. */
+/** Answers in, no program yet: make one, or go back to the answers. */
 function Ready({
   quiz,
   failure,
   error,
   busy,
   onMake,
+  onChangeAnswers,
 }: {
   quiz: Quiz;
   failure: CurrentProgram['failure'];
   error: string | null;
   busy: boolean;
   onMake: () => void;
+  onChangeAnswers: () => void;
 }) {
   return (
     <section className="card stack">
@@ -252,6 +263,9 @@ function Ready({
       <p>Your coach writes a four-week program from your answers. It takes a minute or two.</p>
       <button type="button" className="button" onClick={onMake} disabled={busy}>
         {busy ? 'Starting…' : failure === null ? 'Make my program' : 'Try again'}
+      </button>
+      <button type="button" className="button--text" onClick={onChangeAnswers}>
+        Change answers
       </button>
     </section>
   );
@@ -299,7 +313,7 @@ function Draft({
 
       <section className="stack">
         <h2 className="section-title">Each week</h2>
-        <SessionList program={program} week={program.weeks[0] ?? null} />
+        <SessionList program={program} week={program.weeks[0] ?? null} everyWeek />
       </section>
 
       <section className="card">
@@ -311,6 +325,7 @@ function Draft({
               <span>
                 <strong>{w.label}</strong>
                 <span className="muted small"> {w.note}</span>
+                {hasCardioDays(program) && <span className="muted small"> Cardio days: {w.cardio_note}</span>}
               </span>
             </li>
           ))}
@@ -507,6 +522,7 @@ function Active({ program, week: chosen }: { program: Program; week: number | nu
         </div>
         {notStarted && start && <p className="note">Your program starts on {longDate(parseDate(start))}.</p>}
         <p>{week.note}</p>
+        {hasCardioDays(program) && <p className="muted small">Cardio days: {week.cardio_note}</p>}
         <SessionList program={program} week={week} today={today} />
       </section>
       {program.rationale && (
@@ -519,19 +535,33 @@ function Active({ program, week: chosen }: { program: Program; week: number | nu
   );
 }
 
-/** The week's sessions in day order, each a link to its exercises. */
-function SessionList({ program, week, today }: { program: Program; week: ProgramWeek | null; today?: string }) {
+/**
+ * The week's sessions in day order, each a link to its exercises. A session for one week only
+ * (the bonus) shows in that week, or always with `everyWeek`, for the overview of a draft.
+ */
+function SessionList({
+  program,
+  week,
+  today,
+  everyWeek = false,
+}: {
+  program: Program;
+  week: ProgramWeek | null;
+  today?: string;
+  everyWeek?: boolean;
+}) {
   const dates = new Map(week?.days.map((d) => [d.session_id, d.date]) ?? []);
+  const shown = program.sessions.filter((s) => s.only_week === null || everyWeek || s.only_week === week?.number);
   return (
     <>
       <p className="muted small">{weekSummary(program)}</p>
       <ul className="sessions">
-        {program.sessions.map((session) => {
+        {shown.map((session) => {
           const date = dates.get(session.id) ?? null;
           const isToday = date !== null && date === today;
           return (
             <li key={session.id}>
-              <a className="session-link" href={`#/session/${session.id}/week/${week?.number ?? 1}`}>
+              <a className="session-link" href={`#/session/${session.id}/week/${session.only_week ?? week?.number ?? 1}`}>
                 <span className="session-day">
                   {date ? (
                     <>
@@ -546,8 +576,12 @@ function SessionList({ program, week, today }: { program: Program; week: Program
                 </span>
                 <span className="session-main">
                   <span className="session-name">
-                    {session.kind === 'training' && <span className="code">{session.code}</span>} {session.name}
-                    {session.kind === 'cardio' && <span className="pill pill--inline">Optional</span>}
+                    {!session.optional && <span className="code">{session.code}</span>} {session.name}
+                    {session.optional && (
+                      <span className="pill pill--inline">
+                        {session.only_week === null ? 'Optional' : everyWeek ? `Bonus · week ${session.only_week}` : 'Bonus'}
+                      </span>
+                    )}
                     {isToday && <span className="badge badge--inline">Today</span>}
                   </span>
                   <span className="muted small">
@@ -566,14 +600,30 @@ function SessionList({ program, week, today }: { program: Program; week: Program
   );
 }
 
-/** "4 training days, plus 1 optional easy cardio day." */
+/**
+ * "4 training days: 2 lifting, 2 cardio. Plus 1 optional easy cardio day, and an optional bonus
+ * session in week 3."
+ */
 function weekSummary(program: Program): string {
-  const training = program.sessions.filter((s) => s.kind === 'training').length;
-  const cardio = program.sessions.length - training;
+  const days = program.sessions.filter((s) => !s.optional);
+  const cardio = days.filter((s) => s.kind === 'cardio').length;
+  const easy = program.sessions.filter((s) => s.optional && s.only_week === null).length;
+  const bonus = program.sessions.find((s) => s.only_week !== null);
   const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
-  return cardio === 0
-    ? `${count(training, 'training day')}.`
-    : `${count(training, 'training day')}, plus ${count(cardio, 'optional easy cardio day')}.`;
+  const extras = [
+    easy > 0 ? count(easy, 'optional easy cardio day') : null,
+    bonus ? `an optional bonus session in week ${bonus.only_week}` : null,
+  ].filter((part) => part !== null);
+  return (
+    (cardio === 0
+      ? `${count(days.length, 'training day')}.`
+      : `${count(days.length, 'training day')}: ${days.length - cardio} lifting, ${cardio} cardio.`) +
+    (extras.length > 0 ? ` Plus ${extras.join(', and ')}.` : '')
+  );
+}
+
+function hasCardioDays(program: Program): boolean {
+  return program.sessions.some((s) => s.kind === 'cardio' && !s.optional);
 }
 
 function SessionView({ program, session, week: number }: { program: Program; session: ProgramSession; week: number }) {
@@ -585,7 +635,11 @@ function SessionView({ program, session, week: number }: { program: Program; ses
   const targets = new Map(week.targets.map((t) => [t.slot_id, t]));
   const date = week.days.find((d) => d.session_id === session.id)?.date ?? null;
   const usesEffort = session.slots.some((slot) => targets.get(slot.id)?.rir != null);
-  const cardio = session.kind === 'cardio';
+  // The bonus is optional too, and can be a cardio session: check for it first.
+  const bonus = session.only_week !== null;
+  const easy = !bonus && session.kind === 'cardio' && session.optional;
+  const cardioDay = !bonus && session.kind === 'cardio' && !session.optional;
+  const eyebrow = easy ? 'Easy cardio' : bonus ? 'Bonus session' : `Session ${session.code}`;
 
   return (
     <main className="page">
@@ -594,7 +648,7 @@ function SessionView({ program, session, week: number }: { program: Program; ses
       </nav>
       <header className="stack">
         <p className="eyebrow">
-          {cardio ? 'Easy cardio' : `Session ${session.code}`} ·{' '}
+          {eyebrow} ·{' '}
           {date ? longDate(parseDate(date)) : DAY_NAMES[session.weekday - 1]}
         </p>
         <h1 ref={heading} tabIndex={-1}>
@@ -605,12 +659,23 @@ function SessionView({ program, session, week: number }: { program: Program; ses
         </p>
       </header>
 
-      {cardio ? (
+      {easy ? (
         // The same every week, and none of the lifting advice applies.
         <p className="note">
           <strong>Optional.</strong> An easy session for fitness and recovery on a day off from lifting. Skip it if
           you need the rest.
         </p>
+      ) : bonus ? (
+        // In one week only, so no week tabs.
+        <>
+          <p className="note">
+            <strong>Optional.</strong> An extra session for week {session.only_week}, your hardest, if you feel up to
+            it. Skip it if you need the rest.
+          </p>
+          {usesEffort && (
+            <p className="muted small">“3 in the tank” means stop the set when you could still do 3 more good reps.</p>
+          )}
+        </>
       ) : (
         <>
           <nav className="week-tabs" aria-label="Weeks">
@@ -626,7 +691,7 @@ function SessionView({ program, session, week: number }: { program: Program; ses
             ))}
           </nav>
           <p className="note">
-            <strong>{week.label}.</strong> {week.note}
+            <strong>{week.label}.</strong> {cardioDay ? week.cardio_note : week.note}
           </p>
           {usesEffort && (
             <p className="muted small">“3 in the tank” means stop the set when you could still do 3 more good reps.</p>
@@ -635,17 +700,26 @@ function SessionView({ program, session, week: number }: { program: Program; ses
       )}
 
       <ol className="slots">
-        {session.slots.map((slot) => (
-          <SlotRow key={slot.id} slot={slot} sets={targets.get(slot.id)?.sets ?? slot.sets} rir={targets.get(slot.id)?.rir ?? null} />
-        ))}
+        {session.slots.map((slot) => {
+          const planned = targets.get(slot.id);
+          return (
+            <SlotRow
+              key={slot.id}
+              slot={slot}
+              sets={planned?.sets ?? slot.sets}
+              target={planned ? { ...slot.target, min: planned.min, max: planned.max } : slot.target}
+              rir={planned?.rir ?? null}
+            />
+          );
+        })}
       </ol>
     </main>
   );
 }
 
-function SlotRow({ slot, sets, rir }: { slot: ProgramSlot; sets: number; rir: number | null }) {
+function SlotRow({ slot, sets, target: goal, rir }: { slot: ProgramSlot; sets: number; target: Target; rir: number | null }) {
   const details = [
-    sets === 1 && slot.target.unit !== 'reps' ? target(slot.target) : `${sets} × ${target(slot.target)}`,
+    sets === 1 && goal.unit !== 'reps' ? target(goal) : `${sets} × ${target(goal)}`,
     rir === null ? null : `${rir} in the tank`,
     sets > 1 || slot.superset !== null ? `rest ${duration(slot.rest_seconds)}` : null,
   ].filter((part) => part !== null);

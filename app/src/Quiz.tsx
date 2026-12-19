@@ -11,6 +11,7 @@ import {
   type Quiz,
   type QuizExercise,
   type QuizState,
+  type TrainingDays,
 } from './api';
 
 /**
@@ -74,7 +75,9 @@ export function QuizFlow({ quiz, start, onFinished, onClose }: Props) {
   const commit = async (forward = true): Promise<QuizState | null> => {
     const changes: Record<string, Answer | null> = {};
     if (!sameAnswer(draft, state.answers[question.id]) || (forward && state.missing.includes(question.id))) {
-      changes[question.id] = draft === undefined || draft === '' ? null : draft;
+      // No days picked clears the answer: any day works.
+      const cleared = draft === undefined || draft === '' || (question.type === 'weekdays' && isEmpty(draft));
+      changes[question.id] = cleared ? null : draft;
     }
     // Where you train fills in the equipment list on the next screen.
     if (question.id === 'location' && typeof draft === 'string') {
@@ -235,7 +238,7 @@ function AnswerInput({ question, quiz, answers, value, onChange }: InputProps) {
         />
       );
     case 'weekdays':
-      return <Weekdays question={question} value={asList(value)} daysPerWeek={answers.days_per_week} onChange={onChange} />;
+      return <Weekdays question={question} value={asTrainingDays(value, question)} daysPerWeek={answers.days_per_week} onChange={onChange} />;
     case 'equipment':
       return <EquipmentList question={question} value={asList(value)} onChange={onChange} />;
     case 'limitations':
@@ -275,7 +278,14 @@ function Choices({ question, value, onChange }: { question: Question; value: Ans
             checked={value === option.value}
             onChange={() => onChange(option.value)}
           />
-          <span>{option.label}</span>
+          {option.hint ? (
+            <span>
+              {option.label}
+              <span className="choice-note">{option.hint}</span>
+            </span>
+          ) : (
+            <span>{option.label}</span>
+          )}
         </label>
       ))}
     </fieldset>
@@ -319,6 +329,10 @@ function Checklist({ name, options, value, max, onChange, order }: ChecklistProp
   );
 }
 
+/**
+ * The days someone can train, then how strictly to keep to them: a three-stop slider from "only
+ * these days" to "any day, these first", shown once a day is picked.
+ */
 function Weekdays({
   question,
   value,
@@ -326,20 +340,31 @@ function Weekdays({
   onChange,
 }: {
   question: Question;
-  value: (string | number)[];
+  value: TrainingDays;
   daysPerWeek: Answer | undefined;
   onChange: (v: Answer) => void;
 }) {
-  const toggle = (day: string | number) => {
-    const next = value.includes(day) ? value.filter((v) => v !== day) : [...value, day];
-    onChange(question.options.map((o) => o.value).filter((v) => next.includes(v)));
+  const days = value.days;
+  const rules = question.rules ?? [];
+  const at = Math.max(0, rules.findIndex((r) => r.value === value.rule));
+  const rule = rules[at];
+  const anyDay = rules.length > 0 && at === rules.length - 1;
+  const toggle = (day: string) => {
+    const next = days.includes(day) ? days.filter((v) => v !== day) : [...days, day];
+    onChange({ ...value, days: question.options.map((o) => String(o.value)).filter((v) => next.includes(v)) });
+  };
+  const setRule = (index: number) => {
+    const picked = rules[index];
+    if (picked) {
+      onChange({ ...value, rule: String(picked.value) });
+    }
   };
   return (
     <>
       <fieldset className="choices choices--tiles choices--week" aria-labelledby="question-title">
         {question.options.map((option) => (
           <label key={String(option.value)} className="choice">
-            <input type="checkbox" checked={value.includes(option.value)} onChange={() => toggle(option.value)} />
+            <input type="checkbox" checked={days.includes(String(option.value))} onChange={() => toggle(String(option.value))} />
             <span aria-hidden="true">{option.label.slice(0, 3)}</span>
             <span className="visually-hidden">{option.label}</span>
           </label>
@@ -347,12 +372,45 @@ function Weekdays({
       </fieldset>
       {typeof daysPerWeek === 'number' && (
         <p className="muted">
-          {value.length === 0
+          {days.length === 0
             ? `None picked: any day works. You train ${daysPerWeek} days a week.`
-            : value.length < daysPerWeek
-              ? `${value.length} picked. Pick at least ${daysPerWeek}: you train ${daysPerWeek} days a week.`
-              : `${value.length} picked. You train ${daysPerWeek} days a week.`}
+            : days.length >= daysPerWeek
+              ? `${days.length} picked. You train ${daysPerWeek} days a week.`
+              : anyDay
+                ? `${days.length} picked. You train ${daysPerWeek} days a week, so the rest go on other days.`
+                : `${days.length} picked. Pick at least ${daysPerWeek}: you train ${daysPerWeek} days a week.`}
         </p>
+      )}
+      {days.length > 0 && rule && (
+        <div className="strictness">
+          <label className="label" htmlFor="day-rule">
+            How strictly?
+          </label>
+          <input
+            id="day-rule"
+            type="range"
+            min={0}
+            max={rules.length - 1}
+            step={1}
+            value={at}
+            aria-valuetext={rule.label}
+            onChange={(e) => setRule(Number(e.target.value))}
+          />
+          <div className="strictness-stops" aria-hidden="true">
+            {rules.map((r, i) => (
+              <button
+                key={String(r.value)}
+                type="button"
+                tabIndex={-1}
+                className={i === at ? 'is-on' : undefined}
+                onClick={() => setRule(i)}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          {rule.hint && <p className="note">{rule.hint}</p>}
+        </div>
       )}
     </>
   );
@@ -559,7 +617,7 @@ function isEmpty(value: Answer | undefined): boolean {
     return value.length === 0;
   }
   if (typeof value === 'object') {
-    return value.areas.length === 0 && value.note.trim() === '';
+    return 'days' in value ? value.days.length === 0 : value.areas.length === 0 && value.note.trim() === '';
   }
   return false;
 }
@@ -569,5 +627,14 @@ function asList(value: Answer | undefined): (string | number)[] {
 }
 
 function asLimitations(value: Answer | undefined): Limitations {
-  return typeof value === 'object' && !Array.isArray(value) ? value : { areas: [], note: '' };
+  return typeof value === 'object' && !Array.isArray(value) && 'areas' in value ? value : { areas: [], note: '' };
+}
+
+/** The days answer, from either shape: a plain list of days (the quiz's first version) means only those days. */
+function asTrainingDays(value: Answer | undefined, question: Question): TrainingDays {
+  const rule = question.default_rule ?? 'only';
+  if (Array.isArray(value)) {
+    return { days: value.map(String), rule };
+  }
+  return typeof value === 'object' && 'days' in value ? value : { days: [], rule };
 }

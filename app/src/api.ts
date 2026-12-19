@@ -115,7 +115,8 @@ export type QuestionType =
   | 'exercises'
   | 'text';
 
-export type Option = { value: string | number; label: string };
+/** `hint` is a one-line description, shown under the label. */
+export type Option = { value: string | number; label: string; hint?: string };
 
 export type Question = {
   id: string;
@@ -129,10 +130,15 @@ export type Question = {
   /** Equipment only: the checklist's groups, and the starting list for each place to train. */
   groups?: { label: string; values: string[] }[];
   defaults?: Record<string, string[]>;
+  /** Weekdays only: how strictly to keep to the days picked, and the rule to start from. */
+  rules?: Option[];
+  default_rule?: string;
 };
 
 export type Limitations = { areas: string[]; note: string };
-export type Answer = string | number | (string | number)[] | Limitations;
+/** No days picked means any day works. */
+export type TrainingDays = { days: string[]; rule: string };
+export type Answer = string | number | (string | number)[] | Limitations | TrainingDays;
 export type Answers = Partial<Record<string, Answer>>;
 
 export type QuizExercise = { slug: string; name: string; aliases: string[]; equipment: string[] };
@@ -194,7 +200,12 @@ export type ProgramSlot = {
 export type ProgramSession = {
   id: number;
   code: string;
+  /** Lifting (training) or cardio. */
   kind: 'training' | 'cardio';
+  /** An easy cardio session on a free day, or the bonus session: offered, not counted on. */
+  optional: boolean;
+  /** The one week the session is in (the bonus, in the hardest week); null for every week. */
+  only_week: number | null;
   name: string;
   focus: string;
   /** ISO day: 1 is Monday. */
@@ -207,11 +218,14 @@ export type ProgramWeek = {
   number: number;
   label: string;
   note: string;
+  /** What the week means for cardio days. */
+  cardio_note: string;
   deload: boolean;
   /** The Monday the week starts on, once the program has started. */
   starts_on: string | null;
   days: { session_id: number; date: string | null }[];
-  targets: { slot_id: number; sets: number; rir: number | null }[];
+  /** Each slot this week: cardio days build towards the hardest week, so their targets change too. */
+  targets: { slot_id: number; sets: number; min: number; max: number; rir: number | null }[];
 };
 
 export type Failure = { code: string; message: string; revision: boolean };

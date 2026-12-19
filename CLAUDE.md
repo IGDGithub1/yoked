@@ -14,10 +14,11 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
 - In progress: step 1, "Your program" (`docs/specs/01-your-program.md`). Its questions are
   answered; the decisions are at the end of the spec, and its "Built" section records where the
   code differs from the plan. Done: the exercise library, the quiz, the Claude client, program
-  generation (candidates, prompt, validation with one repair round, schedule, weeks) and the
-  program screens. Tested only with a fake Claude so far. Next: the owner reviews the
-  programmable list, then the first live generations on dev (with the owner's go-ahead), then the
-  form cues.
+  generation (candidates, prompt, validation with one repair round, schedule, weeks), the
+  program screens, and two rounds of changes from the owner's review of the first live program
+  on dev (firm days, cardio, big-to-small order; then the days slider, goals with cardio days,
+  Tone up, the core wake-up and the bonus session). Next: the owner makes a new program on dev
+  and reviews it, then the form cues.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.

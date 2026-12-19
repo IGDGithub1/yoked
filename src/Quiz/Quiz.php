@@ -137,8 +137,10 @@ final class Quiz
     /**
      * Answers that contradict an earlier answer: the question to change => what to do.
      *
-     * - The days someone can train must be at least the days they train (or none, meaning any).
-     * - Easy cardio sessions need a free day: one they can train on without a training session.
+     * - Unless sessions may move to any day, the days someone can train must be at least the days
+     *   they train (or none, meaning any).
+     * - With only the days picked, easy cardio sessions need a free one: a picked day without a
+     *   session. Otherwise they can go on another day.
      *
      * @param array<string, mixed> $answers
      * @return array<string, string>
@@ -146,15 +148,19 @@ final class Quiz
     public static function conflicts(array $answers): array
     {
         $days = $answers['days_per_week'] ?? null;
-        $picked = $answers['preferred_days'] ?? [];
-        if (!is_int($days) || !is_array($picked)) {
+        if (!is_int($days)) {
             return [];
         }
-        if ($picked !== [] && count($picked) < $days) {
-            return ['preferred_days' => "Pick at least {$days} days, since you train {$days} days a week, or pick none if any day works."];
+        $picked = TrainingDays::fromAnswer($answers['preferred_days'] ?? null);
+        if ($picked->any()) {
+            return [];
         }
-        $available = $picked === [] ? 7 : count($picked);
-        if (($answers['cardio'] ?? null) === Cardio::Sessions->value && $available <= $days) {
+        $count = count($picked->days);
+        if ($picked->rule !== DayRule::Any && $count < $days) {
+            return ['preferred_days' => "Pick at least {$days} days, since you train {$days} days a week. Or choose “"
+                . DayRule::Any->label() . '”, or pick none if any day works.'];
+        }
+        if ($picked->rule === DayRule::Only && ($answers['cardio'] ?? null) === Cardio::Sessions->value && $count <= $days) {
             return ['cardio' => 'Easy sessions need a free day, and you train on every day you picked. Choose another option, or go back and pick another day.'];
         }
         return [];
@@ -242,7 +248,8 @@ final class Quiz
     {
         return match ($question->type) {
             QuestionType::Single, QuestionType::Number => $this->one($question, $value),
-            QuestionType::Multi, QuestionType::Weekdays, QuestionType::Equipment => $this->many($question, $value),
+            QuestionType::Multi, QuestionType::Equipment => $this->many($question, $value),
+            QuestionType::Weekdays    => $this->weekdays($question, $value),
             QuestionType::Limitations => $this->limitations($question, $value),
             QuestionType::Exercises   => $this->exerciseList($question, $value, $strict),
             QuestionType::Text        => self::text($value, $question->maxLength ?? Questions::NOTES_LENGTH),
@@ -280,6 +287,27 @@ final class Quiz
             throw new InvalidAnswer($question->max === 1 ? 'Choose one.' : "Choose up to {$question->max}.");
         }
         return $picked;
+    }
+
+    /**
+     * The days picked and how strictly to keep to them. A plain list of days, as the first
+     * version of the quiz saved it, means only those days.
+     *
+     * @return array{days: list<string|int>, rule: string}
+     */
+    private function weekdays(Question $question, mixed $value): array
+    {
+        if (is_array($value) && array_is_list($value)) {
+            return ['days' => $this->many($question, $value), 'rule' => DayRule::Only->value];
+        }
+        if (!is_array($value) || array_diff(array_keys($value), ['days', 'rule']) !== []) {
+            throw new InvalidAnswer('Choose from the options shown.');
+        }
+        $rule = $value['rule'] ?? DayRule::Only->value;
+        if (!is_string($rule) || DayRule::tryFrom($rule) === null) {
+            throw new InvalidAnswer('Choose how strictly to keep to these days.');
+        }
+        return ['days' => $this->many($question, $value['days'] ?? []), 'rule' => $rule];
     }
 
     /** @return array{areas: list<string|int>, note: string} */

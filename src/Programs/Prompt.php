@@ -7,7 +7,6 @@ namespace Yoked\Programs;
 use Yoked\Ai\ClaudeRequest;
 use Yoked\Quiz\Cardio;
 use Yoked\Quiz\Focus;
-use Yoked\Quiz\Goal;
 use Yoked\Quiz\Limitation;
 use Yoked\Quiz\Weekday;
 
@@ -23,7 +22,7 @@ use Yoked\Quiz\Weekday;
  */
 final class Prompt
 {
-    public const string VERSION = '2';
+    public const string VERSION = '3';
 
     private const string INSTRUCTIONS = <<<'TEXT'
         You are the coach in Yoked, a training app. You write a person's training program from their answers to a short quiz. Code around you does the rest, and checks your work against fixed rules before the person sees it.
@@ -32,16 +31,17 @@ final class Prompt
 
         One week of training: the template every week of the program repeats.
 
-        - `sessions`: one per training day. Each has a `name` (what it trains, such as "Upper body" or "Legs and core"), a one-line `focus`, and its `exercises` in the order they are done.
-        - `cardio_sessions`: separate cardio sessions, only when the message says to write them. Otherwise an empty list. Like `sessions`, they are the weekly template: each is done once a week, on a day of its own.
-        - For each exercise: `exercise` (a slug from the candidate list), `sets`, `target_min` and `target_max` (the range each set aims for, in the exercise's unit), `rir` (reps in reserve), `rest_seconds` (rest after each set), `superset` (a label, or null), `note` (a short coaching cue for this exercise in this session, or null when there is nothing worth adding), and `reason` (one line: why this exercise, here, for this person).
+        - `sessions`: one per training day. Each has a `name` (what it trains, such as "Upper body", "Legs and core" or "Intervals"), a `kind` ("lifting", or "cardio" for a cardio day), a one-line `focus`, and its `exercises` in the order they are done. The message says how many of the sessions are cardio days; for many goals, none are.
+        - `cardio_sessions`: optional easy cardio sessions, only when the message says to write them. Otherwise an empty list. Like `sessions`, they are the weekly template: each is done once a week, on a day of its own.
+        - `bonus_session`: an optional extra session for the hardest week, only when the message says to write one. Otherwise null.
+        - For each exercise: `exercise` (a slug from the candidate list), `sets`, `target_min` and `target_max` (the range each set aims for, in the exercise's unit; per side for an exercise done one side at a time, which the note then says), `rir` (reps in reserve), `rest_seconds` (rest after each set), `superset` (a label, or null), `note` (a short coaching cue for this exercise in this session, or null when there is nothing worth adding), and `reason` (one line: why this exercise, here, for this person).
         - `rationale`: what this program is and why it suits the person, written to them ("you"), in under 120 words of plain prose: no headings, no lists.
 
         ## What code does, so you don't
 
-        - **Weeks.** Code turns your week into four. Week 1 is for finding working weights, with 3 reps in reserve; the weeks after build towards the hardest one. Write `rir` as the effort for the hardest week (usually 1 or 2; 0 only for safe isolation work); code eases the other weeks. Don't write week numbers, dates, progressions or weights.
-        - **Days.** Code puts the sessions on days of the week, ordering them so the same muscles are not trained on consecutive days where it can. Write sessions in any order, and don't put days or letters in session names: code labels them A, B, C.
-        - **Warm-up.** Code adds a 5-minute warm-up to every training session. Don't list warm-up exercises.
+        - **Weeks.** Code turns your week into four. Week 1 is for finding working weights, with 3 reps in reserve; the weeks after build towards the hardest one. Write `rir` as the effort for the hardest week (usually 1 or 2; 0 only for safe isolation work); code eases the other weeks. Write each cardio day as the hardest week does it: code makes the earlier weeks shorter (steady work about a tenth shorter a week, intervals one round fewer) and the lighter week shorter and easier. Don't write week numbers, dates, progressions or weights.
+        - **Days.** Code puts the sessions on days of the week, ordering them so the same muscles are not trained on consecutive days where it can, with cardio days between lifting days. Write sessions in any order, and don't put days or letters in session names: code labels them A, B, C.
+        - **Warm-up.** Code adds a 5-minute warm-up to every lifting session and cardio day. Don't list warm-up exercises.
 
         ## The candidate exercises
 
@@ -56,25 +56,34 @@ final class Prompt
 
         A program that breaks a rule comes back to you with a list of what broke, once. Check your work against these before you answer.
 
-        1. Exactly as many `sessions` as the message says. Each training session has 2 to 10 exercises; a cardio session has 1 to 4, all of category cardio. No exercise twice in the same session.
-        2. `sets` 1 to 6. `target_min` no more than `target_max`, both within the unit's range. `rest_seconds` 30 to 300, for every exercise, single-set cardio included.
+        1. Exactly as many `sessions` as the message says, with as many cardio days among them as it says. A lifting session has 2 to 10 exercises. A cardio day, an easy cardio session and a cardio bonus session each have 1 to 4, all of category cardio. No exercise twice in the same session.
+        2. `sets` 1 to 6, or 1 to 10 for cardio exercises (rounds of intervals). `target_min` no more than `target_max`, both within the unit's range. `rest_seconds` 30 to 300 for every exercise; where there is only one set it is not used, so give 60.
         3. `rir` 0 to 4 for anything counted in reps; 0 to 4 or null for holds and carries; null for cardio.
         4. `superset`: "A" to "D", or null. A label joins 2 or 3 exercises done back to back, which must be next to each other in the session. Use a label once per session.
-        5. **Time.** Each session's estimate must be within the time limit in the message. Estimate, in seconds: 300 for the warm-up (training sessions only; a cardio session is its own warm-up), plus for each exercise 90 to set up, plus `sets` × the work per set (45 for reps, `target_max` for seconds and for metres), plus (`sets` − 1) × `rest_seconds`. A superset rests as a group: instead of each exercise's own rest, add once (the most sets in the group − 1) × (the longest rest in the group).
-        6. **Weekly volume**, over the training sessions' strength and core exercises (cardio doesn't count), in these groups: chest; back (lats, middle back, traps); shoulders; quadriceps; hamstrings; glutes; biceps; triceps; calves; core (abdominals, lower back). Other muscles aren't counted.
+        5. **Time.** Each session's estimate must be within the time limit in the message. Estimate, in seconds: 300 for the warm-up (lifting sessions and cardio days; an easy cardio session is its own warm-up), plus for each exercise 90 to set up, plus `sets` × the work per set (45 for reps, `target_max` for seconds and for metres), plus (`sets` − 1) × `rest_seconds`. A superset rests as a group: instead of each exercise's own rest, add once (the most sets in the group − 1) × (the longest rest in the group).
+        6. **Weekly volume**, over the lifting sessions' strength and core exercises, in these groups: chest; back (lats, middle back, traps); shoulders; quadriceps; hamstrings; glutes; biceps; triceps; calves; core (abdominals, lower back). Cardio, the core wake-up that opens each session (rule 10) and the bonus session don't count, and other muscles aren't counted.
            - Direct sets: the sets of exercises whose main muscle is in the group. These must not go over the group's upper limit.
            - Total sets: direct sets plus half the sets of exercises that list the group among their secondary muscles (counting each exercise once per group, and never in its own main group: a pulldown's middle back adds nothing to back). Where a group has a lower limit, this total must reach it.
-        7. **Cardio**, as the message says for this person.
+        7. **Cardio**, as the message says for this person: cardio days, a finisher, easy sessions, or none.
         8. **Text.** `name` up to 40 characters, `focus` up to 100, `note` and `reason` up to 160, `rationale` under 120 words.
-        9. **Big before small.** In each session, an isolation exercise (movement pattern isolation) never comes before a compound lift (pattern squat, hinge, lunge, or a push or pull) that works the same group as its main or a secondary muscle. Groups as in rule 6. So rows and presses come before curls, triceps work and raises; squats and hinges before leg extensions, leg curls and calf raises.
+        9. **Big before small.** In each session, an isolation exercise (movement pattern isolation) never comes before a compound lift (pattern squat, hinge, lunge, or a push or pull) whose main or secondary muscles include the isolation exercise's main group. Groups as in rule 6. So rows and presses come before curls, triceps work and raises; squats and hinges before leg extensions, leg curls and calf raises.
+        10. **Core.** Every lifting session, and a bonus session that lifts, opens with a core wake-up: one easy stability exercise (category core; movement pattern anti extension, anti rotation or anti lateral flexion; level beginner), such as a dead bug, bird dog, plank, side plank or Pallof press. 1 or 2 sets, not in a superset. Any other core work comes later: never before a squat, hinge or lunge, and, unless it is in a superset, never before any other compound lift.
 
         ## Coaching
 
-        - **Goal.** Build muscle: mostly 6 to 15 reps, rest 60 to 120 seconds, up to 180 for the big lifts. Get stronger: 3 to 6 reps on one or two main lifts per session with 2 to 3 minutes' rest, then accessories at 6 to 12. Lose fat and keep muscle: train as for muscle, and use supersets to fit more work into the time. General fitness: a balanced mix, mostly 8 to 15 reps.
-        - **Order.** Work from big to small: compound lifts first, while fresh, and the large muscles (legs, back, chest) before the smaller ones (shoulders, arms, calves), so the small muscles that steady the big lifts aren't already tired. Core work near the end, after the lifts that need a braced trunk. A cardio finisher goes last.
+        - **Goal.**
+          - Build muscle: mostly 6 to 15 reps, rest 60 to 120 seconds, up to 180 for the big lifts.
+          - Tone up: lifting on every training day, mostly 8 to 15 reps, a moderate amount of work (nearer the lower limits than the upper ones), supersets to keep the pace up, and a short cardio finisher. The rationale explains that a toned look is muscle plus less fat: the lifting builds and keeps the muscle, and eating well does most of the rest.
+          - Get stronger: 3 to 6 reps on one or two main lifts per session with 2 to 3 minutes' rest, then accessories at 6 to 12.
+          - Lose weight: lift as for muscle, to keep it while losing fat, with supersets to fit more work in. Cardio days mostly steady, at a moderate pace. The rationale says, briefly, that what they eat does most of the work.
+          - Improve my cardio: the cardio days lead. Across the week, mix steady sessions with intervals. The lifting days are full body, mostly 8 to 15 reps, to stay strong and keep injuries away.
+          - All-round fitness: a balanced mix, mostly 8 to 15 reps; cardio days mostly steady, with intervals now and then.
+        - **Cardio days.** Steady work is one long set (`sets` 1; a 25-minute ride is 1500 seconds) at a pace where talking is possible, just. Intervals are rounds: `sets` is the number of rounds, the target is the work in each, and `rest_seconds` is the easy recovery between them. A cardio day can join both, such as a steady block on one machine and intervals on another. Say how hard in the note ("Hard enough that talking is difficult"). For people under 6 months, keep intervals few and moderate.
+        - **Order.** The core wake-up first. Then work from big to small: compound lifts while fresh, and the large muscles (legs, back, chest) before the smaller ones (shoulders, arms, calves), so the small muscles that steady the big lifts aren't already tired. A focus area's main lift can come earlier, as long as rule 9 holds. Harder core work (crunches, leg raises, the ab wheel, carries) near the end, or in a superset with an upper-body exercise. A cardio finisher goes last.
         - **Equipment.** Where it doesn't break that order, put exercises on the same equipment next to each other (the cable work together, the dumbbell work together), so the person isn't crossing the gym between exercises.
         - **Supersets.** Pair exercises at the same station or with the same equipment, so switching takes seconds. Pair muscles that don't compete (a push with a pull, biceps with triceps), and never two exercises that both load the lower back.
-        - **Split.** Choose what suits the number of days and the session length: full body on 2 or 3 days, upper/lower or full body on 4, and so on. Train each major muscle group at least twice a week where the days allow.
+        - **Split.** Choose what suits the number of lifting days and the session length: full body on 1 to 3, upper/lower or full body on 4, and so on. Train each major muscle group at least twice a week where the days allow.
+        - **Bonus session.** For someone who wants a little more in their hardest week: shorter than their other sessions (about two thirds of the session length they chose), on what their goal and focus areas need most. A cardio day instead where cardio is the goal.
         - **Experience.** For people training under 6 months, prefer stable, easy-to-learn exercises (machines, dumbbells, goblet squats), fewer exercises per session, and the same exercises repeated across sessions so they can learn them. Use the level column; avoid hard skills before people have the basics.
         - **Limitations.** Steer clear of exercises that load a sore area, and choose variations that are easier on it; say how in the reason, and mention it in the rationale. You are not diagnosing anything: if a note suggests something serious, the rationale can suggest checking with a professional.
         - **Favourites.** Include them where they fit the program, and say so.
@@ -168,14 +177,26 @@ final class Prompt
         return [
             'type'                 => 'object',
             'additionalProperties' => false,
-            'required'             => ['rationale', 'sessions', 'cardio_sessions'],
+            'required'             => ['rationale', 'sessions', 'cardio_sessions', 'bonus_session'],
             'properties'           => [
                 'rationale'       => ['type' => 'string'],
                 'sessions'        => ['type' => 'array', 'items' => ['$ref' => '#/$defs/session']],
-                'cardio_sessions' => ['type' => 'array', 'items' => ['$ref' => '#/$defs/session']],
+                'cardio_sessions' => ['type' => 'array', 'items' => ['$ref' => '#/$defs/easy_session']],
+                'bonus_session'   => $nullable(['$ref' => '#/$defs/session']),
             ],
             '$defs' => [
                 'session' => [
+                    'type'                 => 'object',
+                    'additionalProperties' => false,
+                    'required'             => ['name', 'kind', 'focus', 'exercises'],
+                    'properties'           => [
+                        'name'      => ['type' => 'string'],
+                        'kind'      => ['type' => 'string', 'enum' => [DraftSession::LIFTING, DraftSession::CARDIO]],
+                        'focus'     => ['type' => 'string'],
+                        'exercises' => ['type' => 'array', 'items' => ['$ref' => '#/$defs/exercise']],
+                    ],
+                ],
+                'easy_session' => [
                     'type'                 => 'object',
                     'additionalProperties' => false,
                     'required'             => ['name', 'focus', 'exercises'],
@@ -223,7 +244,7 @@ final class Prompt
         $dayNames = array_map(static fn(int $d): string => Weekday::cases()[$d - 1]->label(), $days);
 
         $answers = [
-            'Goal: ' . $brief->goal->label(),
+            'Goal: ' . $brief->goal->label() . ' (' . $brief->goal->description() . ')',
             'Training experience: ' . $brief->experience->label(),
             'Training days a week: ' . $brief->days . ' (' . implode(', ', $dayNames) . ')',
             'Session length: ' . $brief->minutes . ' minutes',
@@ -246,13 +267,19 @@ final class Prompt
         $answers[] = 'Focus: ' . ($brief->focus === []
             ? 'none in particular'
             : implode(', ', array_map(static fn(Focus $f): string => $f->label(), $brief->focus)));
-        $answers[] = 'Cardio: ' . $brief->cardio->label();
+        $answers[] = 'Extra cardio: ' . $brief->cardio->label();
         if (trim($brief->notes) !== '') {
             $answers[] = "<notes>\n" . self::escape($brief->notes) . "\n</notes>";
         }
 
+        [$minDays, $maxDays] = $rules->cardioDays;
         $limits = [
-            "- Training sessions: exactly {$rules->sessions}.",
+            "- Sessions: exactly {$rules->sessions}, one for each training day.",
+            '- Cardio days among them (kind "cardio"): ' . match (true) {
+                $maxDays === 0      => 'none. Every session is a lifting session.',
+                $minDays === $maxDays => "exactly {$minDays}; the other " . ($rules->sessions - $minDays) . ' are lifting sessions.',
+                default             => "{$minDays} to {$maxDays}, whichever suits them better; the rest are lifting sessions.",
+            },
             '- Time limit per session: ' . intdiv($rules->secondsLimit(), 60) . " minutes by the estimate ({$rules->minutes} chosen, plus 10%).",
             '- Weekly sets per group (rule 6):',
         ];
@@ -262,30 +289,30 @@ final class Prompt
                 ? "  - {$group->label()}: direct sets at most {$v['max']}"
                 : sprintf('  - %s: total sets at least %s, direct sets at most %d', $group->label(), self::number($v['min']), $v['max']);
         }
-        $limits[] = '- Cardio: ' . match ($rules->cardio) {
-            Cardio::None     => 'none. No cardio exercises anywhere, and cardio_sessions is empty.',
-            Cardio::Finisher => 'a short finisher. End at least one training session (more where time allows) with one cardio '
-                . 'exercise, of 5 to 15 minutes. No other cardio, and cardio_sessions is empty.',
-            Cardio::Sessions => self::cardioSessions($rules),
-        };
-        $goalNote = $brief->goal === Goal::FatLoss
-            ? "\n\nFor fat loss, the training keeps muscle; the diet does most of the rest. Say so briefly in the rationale."
-            : '';
+        $limits[] = '- Cardio finisher: ' . ($rules->finishers()
+            ? 'end at least one lifting session (more where time allows) with one cardio exercise, of 5 to 15 minutes in all, rounds and rest included'
+                . ($rules->cardio === Cardio::Finisher ? '.' : ': part of Tone up.')
+            : 'none. No cardio exercises in lifting sessions.');
+        $limits[] = '- Easy cardio sessions: ' . self::cardioSessions($rules);
+        $limits[] = '- Bonus session: ' . ($rules->bonus
+            ? 'write one in bonus_session, for the hardest week (see Coaching).'
+            : 'none; bonus_session is null.');
 
-        return "<answers>\n" . implode("\n", $answers) . "\n</answers>\n\nLimits for this program:\n" . implode("\n", $limits) . $goalNote;
+        return "<answers>\n" . implode("\n", $answers) . "\n</answers>\n\nLimits for this program:\n" . implode("\n", $limits);
     }
 
     private static function cardioSessions(Rules $rules): string
     {
         [$min, $max] = $rules->cardioSessions();
         if ($max === 0) {
-            return 'none: easy sessions on free days were asked for, but every day the person can train has a training '
-                . 'session. No cardio exercises anywhere, and cardio_sessions is empty.';
+            return $rules->cardio === Cardio::Sessions
+                ? 'none: they were asked for, but every day the person can train has a session. cardio_sessions is empty.'
+                : 'none; cardio_sessions is empty.';
         }
         $count = $min === $max ? "exactly {$min}" : "{$min} to {$max}";
-        return "easy sessions on free days. Write {$count} in cardio_sessions, of cardio exercises only, each within the "
-            . 'time limit. They are optional recovery on days off from lifting: an easy to moderate pace, never a hard '
-            . 'workout. Code puts them on free days. No cardio in the training sessions.';
+        return "write {$count} in cardio_sessions, of cardio exercises only, each within the time limit. They are optional "
+            . 'recovery on days without a session: an easy to moderate pace, never a hard workout. Code puts them on free days.'
+            . ($min === $max ? '' : " Write {$max} only if that still leaves a day of the week with no session at all.");
     }
 
     /** The person's text, unable to close the tag it sits in. */

@@ -52,7 +52,7 @@ final class Candidates
             if ($candidate->level === 'expert' && $brief->experience === Experience::Beginner) {
                 continue;
             }
-            if ($candidate->isCardio() && $brief->cardio === Cardio::None) {
+            if ($candidate->isCardio() && !$brief->wantsCardio()) {
                 continue;
             }
             $candidates[$candidate->slug] = $candidate;

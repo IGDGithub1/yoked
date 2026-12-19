@@ -12,10 +12,13 @@ use Yoked\Exercises\Equipment;
  * The questions live here and nowhere else. The app draws its screens from them and the server
  * checks answers against them, so the two cannot disagree. Change VERSION when a change would
  * make saved answers mean something different, and convert old answers where they are read.
+ *
+ * Version 2: preferred_days became {days, rule}; a plain list of days, from version 1, means
+ * "only these days" (TrainingDays reads both). Goals gained Tone up and Improve my cardio.
  */
 final class Questions
 {
-    public const int VERSION = 1;
+    public const int VERSION = 2;
 
     /** Longest free-text answers, in characters. */
     public const int NOTE_LENGTH = 500;
@@ -131,7 +134,7 @@ final class Questions
                 'goal',
                 QuestionType::Single,
                 'What is your main goal?',
-                'Sets your rep ranges, rest times and the order of your exercises.',
+                'Sets your rep ranges and rest times, and whether some of your days are cardio days.',
                 true,
                 Question::optionsFrom(Goal::cases()),
             ),
@@ -147,7 +150,7 @@ final class Questions
                 'days_per_week',
                 QuestionType::Number,
                 'How many days a week can you train?',
-                'Sets how many sessions you get and how the work is split between them.',
+                'Sets how many sessions you get. For some goals, some of them are cardio days.',
                 true,
                 array_map(static fn(int $n): array => ['value' => $n, 'label' => (string) $n], range(2, 6)),
             ),
@@ -155,9 +158,10 @@ final class Questions
                 'preferred_days',
                 QuestionType::Weekdays,
                 'Which days can you train?',
-                'Nothing goes on any other day, so pick at least as many as you train. Skip this if any day works.',
+                'Pick the days that suit you, then choose how strictly to keep to them. Skip this if any day works.',
                 false,
                 Question::optionsFrom(Weekday::cases()),
+                extra: ['rules' => Question::optionsFrom(DayRule::cases()), 'default_rule' => DayRule::Only->value],
             ),
             new Question(
                 'session_minutes',
@@ -221,8 +225,8 @@ final class Questions
             new Question(
                 'cardio',
                 QuestionType::Single,
-                'Do you want cardio too?',
-                'A finish fits inside your session time. Easy sessions are optional, and go only on days you can train but are not lifting.',
+                'Any extra cardio?',
+                'On top of what your goal includes. A finish fits inside your session time. Easy sessions are optional, on days you are not training.',
                 true,
                 Question::optionsFrom(Cardio::cases()),
             ),

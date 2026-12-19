@@ -10,7 +10,7 @@ namespace Yoked\Quiz;
 final readonly class Question
 {
     /**
-     * @param list<array{value: string|int, label: string}> $options
+     * @param list<array{value: string|int, label: string, hint?: string}> $options
      * @param array<string, mixed> $extra type-specific detail the app needs, such as groups
      */
     public function __construct(
@@ -27,14 +27,19 @@ final readonly class Question
     }
 
     /**
-     * Options from an enum of choices, in declaration order.
+     * Options from an enum of choices, in declaration order, with each one's description as a
+     * hint where it has one.
      *
      * @param list<Choice&\BackedEnum> $cases
-     * @return list<array{value: string|int, label: string}>
+     * @return list<array{value: string|int, label: string, hint?: string}>
      */
     public static function optionsFrom(array $cases): array
     {
-        return array_map(static fn($c): array => ['value' => $c->value, 'label' => $c->label()], $cases);
+        return array_map(static fn($c): array => [
+            'value' => $c->value,
+            'label' => $c->label(),
+            ...($c instanceof Described ? ['hint' => $c->description()] : []),
+        ], $cases);
     }
 
     /** @return list<string|int> */

@@ -43,6 +43,27 @@ final readonly class Candidate
         return $this->pattern === 'isolation';
     }
 
+    /** A squat, hinge or lunge: the lifts that need a fresh, braced trunk most. */
+    public function isLowerCompound(): bool
+    {
+        return in_array($this->pattern, ['squat', 'hinge', 'lunge'], true);
+    }
+
+    public function isCore(): bool
+    {
+        return $this->category === 'core';
+    }
+
+    /**
+     * An easy stability exercise for the trunk, such as a dead bug, bird dog or plank: what
+     * opens a lifting session, to switch the bracing on without tiring it.
+     */
+    public function isWakeUp(): bool
+    {
+        return $this->isCore() && $this->level === 'beginner'
+            && in_array($this->pattern, ['anti_extension', 'anti_rotation', 'anti_lateral_flexion'], true);
+    }
+
     /** What a set's target counts: reps, seconds held or worked, or metres carried. */
     public function unit(): Unit
     {

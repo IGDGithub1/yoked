@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace Yoked\Programs;
 
+use Yoked\Quiz\DayRule;
 use Yoked\Quiz\Weekday;
 
 /**
  * Which days a program's sessions go on.
  *
- * Nothing goes on a day the person did not pick (no days picked means any day). Training days are
- * spread out so as few as possible fall back to back (Sunday to Monday counts) and no long run of
- * days builds up. Sessions are then ordered over those days so the same muscle groups are not
- * trained on consecutive days where it can be avoided. Separate cardio sessions go on the picked
- * days left over.
+ * No days picked means any day. With days picked, the rule says how strictly to keep to them:
+ * - only: nothing goes on another day;
+ * - mostly: training days stay on the picked days; optional extras may go on another day;
+ * - any: picked days come first, but training days may move to another day for better rest.
+ *
+ * Training days are spread out so as few as possible fall back to back (Sunday to Monday counts)
+ * and no long run of days builds up. Sessions are then ordered over those days so the same
+ * muscle groups are not trained on consecutive days where it can be avoided. Optional easy cardio
+ * sessions and the bonus session go on days left over, picked days first.
  */
 final class Schedule
 {
@@ -44,18 +49,22 @@ final class Schedule
     /**
      * ISO day numbers (1 = Monday) for $count training days.
      *
-     * The quiz makes sure enough days are picked. Answers saved before it checked may have fewer:
-     * those days are all kept and the rest added, as far from them as they can be.
+     * Unless any day may be used, the quiz makes sure enough days are picked. Answers saved before
+     * it checked may have fewer: those days are all kept and the rest added, as far from them as
+     * they can be.
      *
      * @param list<Weekday> $preferred
      * @return list<int>
      */
-    public static function trainingDays(int $count, array $preferred): array
+    public static function trainingDays(int $count, array $preferred, DayRule $rule = DayRule::Only): array
     {
         $preferred = array_values(array_unique(array_map(static fn(Weekday $d): int => $d->iso(), $preferred)));
         sort($preferred);
         if ($preferred === []) {
             return self::DEFAULTS[$count];
+        }
+        if ($rule === DayRule::Any) {
+            return self::anyDays($count, $preferred);
         }
         if (count($preferred) === $count) {
             return $preferred;
@@ -116,14 +125,15 @@ final class Schedule
     }
 
     /**
-     * Days for up to $count cardio sessions, from the available days without training, as far
-     * apart as possible.
+     * Days for up to $count optional cardio sessions, from the available days without training:
+     * picked days first, then as far apart as possible, then away from training days.
      *
      * @param list<int> $training
      * @param list<int> $available
+     * @param list<int> $preferred days picked, when $available goes beyond them
      * @return list<int>
      */
-    public static function cardioDays(int $count, array $training, array $available): array
+    public static function cardioDays(int $count, array $training, array $available, array $preferred = []): array
     {
         $free = array_values(array_diff($available, $training));
         if ($count <= 0 || $free === []) {
@@ -132,14 +142,59 @@ final class Schedule
         $best = null;
         $bestScore = null;
         foreach (self::subsets($free, min($count, count($free))) as $days) {
-            // Away from each other, then away from training days.
-            $score = [-self::minGap($days), -self::distanceFrom($days, $training)];
+            $unpicked = $preferred === [] ? 0 : count(array_diff($days, $preferred));
+            $score = [$unpicked, -self::minGap($days), -self::distanceFrom($days, $training)];
             if ($bestScore === null || $score < $bestScore) {
                 $best = $days;
                 $bestScore = $score;
             }
         }
         return $best ?? [];
+    }
+
+    /**
+     * A day for the bonus session: not one already taken, a picked day if there is one, and as
+     * far from the training days as it can be. Null if every day is taken.
+     *
+     * @param list<int> $training
+     * @param list<int> $taken every day with a session, training or optional
+     * @param list<int> $preferred days picked; none means any
+     */
+    public static function bonusDay(array $training, array $taken, array $preferred): ?int
+    {
+        $best = null;
+        $bestScore = null;
+        foreach (array_diff(range(1, 7), $taken) as $day) {
+            $score = [$preferred === [] || in_array($day, $preferred, true) ? 0 : 1, -self::distanceFrom([$day], $training)];
+            if ($bestScore === null || $score < $bestScore) {
+                $best = $day;
+                $bestScore = $score;
+            }
+        }
+        return $best;
+    }
+
+    /**
+     * $count days from the whole week, picked days first: a day off the picked list costs as much
+     * as one pair of sessions back to back, so a session moves only to avoid more of them.
+     *
+     * @param list<int> $preferred
+     * @return list<int>
+     */
+    private static function anyDays(int $count, array $preferred): array
+    {
+        $best = self::DEFAULTS[$count];
+        $bestScore = null;
+        foreach (self::subsets(range(1, 7), $count) as $days) {
+            $unpicked = count(array_diff($days, $preferred));
+            [$adjacent, $run, $minGap, $maxGap] = self::spread($days);
+            $score = [$adjacent + $unpicked, $unpicked, $run, $minGap, $maxGap];
+            if ($bestScore === null || $score < $bestScore) {
+                $best = $days;
+                $bestScore = $score;
+            }
+        }
+        return $best;
     }
 
     /**

@@ -8,8 +8,10 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Yoked\Clock;
 use Yoked\Db\Db;
+use Yoked\Quiz\DayRule;
 use Yoked\Quiz\Experience;
 use Yoked\Quiz\Questions;
+use Yoked\Quiz\Weekday;
 
 /**
  * Programs: made, saved, read and started.
@@ -112,9 +114,12 @@ final class Programs
                 return false;
             }
 
-            $days = Schedule::trainingDays(count($draft->sessions), $brief->preferredDays);
+            $days = Schedule::trainingDays(count($draft->sessions), $brief->preferredDays, $brief->dayRule);
             $groups = array_map(static function (DraftSession $session) use ($candidates): array {
                 $groups = [];
+                if ($session->isCardio()) {
+                    return [];
+                }
                 foreach ($session->slots as $slot) {
                     $candidate = $candidates[$slot->exercise];
                     $group = $candidate->isCardio() ? null : $candidate->primaryGroup();
@@ -125,22 +130,31 @@ final class Programs
                 return array_values($groups);
             }, $draft->sessions);
             $assigned = Schedule::assign($days, $groups);
-            $cardioDays = Schedule::cardioDays(count($draft->cardioSessions), $days, Schedule::available($brief->preferredDays));
+            // Easy sessions and the bonus: on the picked days left over with "only", otherwise
+            // on any day left over, picked days first.
+            $picked = array_map(static fn(Weekday $d): int => $d->iso(), $brief->preferredDays);
+            $allowed = $brief->dayRule === DayRule::Only ? Schedule::available($brief->preferredDays) : range(1, 7);
+            $cardioDays = Schedule::cardioDays(count($draft->cardioSessions), $days, $allowed, $picked);
+            $bonusDay = $draft->bonus === null ? null : Schedule::bonusDay($days, [...$days, ...$cardioDays], $picked);
 
-            /** @var list<array{session: DraftSession, kind: string, weekday: int}> $all */
+            /** @var list<array{session: DraftSession, weekday: int, optional: bool, week: int|null}> $all */
             $all = [];
             foreach ($draft->sessions as $i => $session) {
-                $all[] = ['session' => $session, 'kind' => 'training', 'weekday' => $assigned[$i]];
+                $all[] = ['session' => $session, 'weekday' => $assigned[$i], 'optional' => false, 'week' => null];
             }
             foreach ($draft->cardioSessions as $i => $session) {
-                // The validator allows no more cardio sessions than there are free days, so
-                // every one has a day. Never put one on a day the person did not pick.
+                // The validator allows no more easy sessions than there are free days, so every
+                // one has a day. Never put one on a day the rule does not allow.
                 if (isset($cardioDays[$i])) {
-                    $all[] = ['session' => $session, 'kind' => 'cardio', 'weekday' => $cardioDays[$i]];
+                    $all[] = ['session' => $session, 'weekday' => $cardioDays[$i], 'optional' => true, 'week' => null];
                 }
             }
-            usort($all, static fn(array $a, array $b): int => [$a['kind'] === 'cardio', $a['weekday']] <=> [$b['kind'] === 'cardio', $b['weekday']]);
-            // Letters in order: training sessions by day, then cardio sessions by day.
+            if ($draft->bonus !== null && $bonusDay !== null) {
+                $all[] = ['session' => $draft->bonus, 'weekday' => $bonusDay, 'optional' => true, 'week' => WeekScheme::hardest($brief->experience)];
+            }
+            $order = static fn(array $e): array => [$e['optional'], $e['week'] !== null, $e['weekday']];
+            usort($all, static fn(array $a, array $b): int => $order($a) <=> $order($b));
+            // Letters in order: the training days by day, then easy sessions, then the bonus.
             foreach ($all as $i => $entry) {
                 $all[$i]['code'] = chr(ord('A') + $i);
             }
@@ -149,8 +163,19 @@ final class Programs
             foreach ($all as $position => $entry) {
                 $session = $entry['session'];
                 $sessionId = $this->db->insert(
-                    'INSERT INTO program_sessions (program_id, position, code, kind, name, focus, weekday) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                    [$programId, $position + 1, $entry['code'], $entry['kind'], trim($session->name), trim($session->focus), $entry['weekday']],
+                    'INSERT INTO program_sessions (program_id, position, code, kind, optional, only_week, name, focus, weekday)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        $programId,
+                        $position + 1,
+                        $entry['code'],
+                        $session->isCardio() ? 'cardio' : 'training',
+                        $entry['optional'] ? 1 : 0,
+                        $entry['week'],
+                        trim($session->name),
+                        trim($session->focus),
+                        $entry['weekday'],
+                    ],
                 );
                 foreach ($session->slots as $j => $slot) {
                     $candidate = $candidates[$slot->exercise];
@@ -239,8 +264,9 @@ final class Programs
         if ($program === null) {
             return null;
         }
-        $training = [];
-        $cardio = [];
+        $sessions = [];
+        $easy = [];
+        $bonus = null;
         foreach ($this->sessions($programId) as $session) {
             $slots = array_map(static fn(array $s): DraftSlot => new DraftSlot(
                 (string) $s['slug'],
@@ -253,14 +279,17 @@ final class Programs
                 $s['note'] === null ? null : (string) $s['note'],
                 (string) $s['reason'],
             ), $session['slots']);
-            $draft = new DraftSession($session['name'], $session['focus'], $slots);
-            if ($session['kind'] === 'cardio') {
-                $cardio[] = $draft;
+            $kind = $session['kind'] === 'cardio' ? DraftSession::CARDIO : DraftSession::LIFTING;
+            $draft = new DraftSession($session['name'], $session['focus'], $slots, $kind);
+            if ($session['only_week'] !== null) {
+                $bonus = $draft;
+            } elseif ($session['optional']) {
+                $easy[] = $draft;
             } else {
-                $training[] = $draft;
+                $sessions[] = $draft;
             }
         }
-        return new Draft((string) $program['rationale'], $training, $cardio);
+        return new Draft((string) $program['rationale'], $sessions, $easy, $bonus);
     }
 
     /**
@@ -309,15 +338,19 @@ final class Programs
                     'reason'       => (string) $s['reason'],
                 ];
             }
+            // Easy cardio is its own warm-up; everything else gets one, a cardio bonus included.
+            $easy = $session['kind'] === 'cardio' && $session['optional'] && $session['only_week'] === null;
             $sessions[] = [
-                'id'      => $session['id'],
-                'code'    => $session['code'],
-                'kind'    => $session['kind'],
-                'name'    => $session['name'],
-                'focus'   => $session['focus'],
-                'weekday' => $session['weekday'],
-                'minutes' => Estimate::minutes(Estimate::seconds($estimate, warmUp: $session['kind'] === 'training')),
-                'slots'   => $slots,
+                'id'        => $session['id'],
+                'code'      => $session['code'],
+                'kind'      => $session['kind'],
+                'optional'  => $session['optional'],
+                'only_week' => $session['only_week'],
+                'name'      => $session['name'],
+                'focus'     => $session['focus'],
+                'weekday'   => $session['weekday'],
+                'minutes'   => Estimate::minutes(Estimate::seconds($estimate, warmUp: !$easy)),
+                'slots'     => $slots,
             ];
         }
 
@@ -327,21 +360,32 @@ final class Programs
                 $monday = $start?->modify('+' . (($week->number - 1) * 7) . ' days');
                 $targets = [];
                 foreach ($sessions as $session) {
+                    $cardioDay = $session['kind'] === 'cardio' && !$session['optional'];
                     foreach ($session['slots'] as $slot) {
-                        $targets[] = ['slot_id' => $slot['id'], 'sets' => $week->sets($slot['sets']), 'rir' => $week->rir($slot['rir'])];
+                        $target = $slot['target'];
+                        // Optional sessions are the same every week (the bonus has only its one week).
+                        $planned = match (true) {
+                            $cardioDay => $week->cardio($slot['sets'], Unit::from($target['unit']), $target['min'], $target['max']),
+                            $session['optional'] => ['sets' => $slot['sets'], 'min' => $target['min'], 'max' => $target['max']],
+                            default => ['sets' => $week->sets($slot['sets']), 'min' => $target['min'], 'max' => $target['max']],
+                        };
+                        $targets[] = ['slot_id' => $slot['id'], ...$planned, 'rir' => $week->rir($slot['rir'])];
                     }
                 }
+                // The bonus session is in its one week only.
+                $thisWeek = array_filter($sessions, static fn(array $s): bool => $s['only_week'] === null || $s['only_week'] === $week->number);
                 $weeks[] = [
-                    'number'   => $week->number,
-                    'label'    => $week->label,
-                    'note'     => $week->note,
-                    'deload'   => $week->deload,
-                    'starts_on' => $monday?->format('Y-m-d'),
-                    'days'     => array_map(static fn(array $s): array => [
+                    'number'      => $week->number,
+                    'label'       => $week->label,
+                    'note'        => $week->note,
+                    'cardio_note' => $week->cardioNote,
+                    'deload'      => $week->deload,
+                    'starts_on'   => $monday?->format('Y-m-d'),
+                    'days'        => array_values(array_map(static fn(array $s): array => [
                         'session_id' => $s['id'],
                         'date'       => $monday?->modify('+' . ($s['weekday'] - 1) . ' days')->format('Y-m-d'),
-                    ], $sessions),
-                    'targets'  => $targets,
+                    ], $thisWeek)),
+                    'targets'     => $targets,
                 ];
             }
         }
@@ -378,7 +422,7 @@ final class Programs
     /**
      * Sessions in order, each with its slots and their exercises.
      *
-     * @return list<array{id: int, code: string, kind: string, name: string, focus: string, weekday: int, slots: list<array<string, mixed>>}>
+     * @return list<array{id: int, code: string, kind: string, optional: bool, only_week: int|null, name: string, focus: string, weekday: int, slots: list<array<string, mixed>>}>
      */
     private function sessions(int $programId): array
     {
@@ -397,13 +441,15 @@ final class Programs
             $bySession[(int) $slot['session_id']][] = $slot;
         }
         return array_map(static fn(array $s): array => [
-            'id'      => (int) $s['id'],
-            'code'    => (string) $s['code'],
-            'kind'    => (string) $s['kind'],
-            'name'    => (string) $s['name'],
-            'focus'   => (string) $s['focus'],
-            'weekday' => (int) $s['weekday'],
-            'slots'   => $bySession[(int) $s['id']] ?? [],
+            'id'        => (int) $s['id'],
+            'code'      => (string) $s['code'],
+            'kind'      => (string) $s['kind'],
+            'optional'  => (bool) $s['optional'],
+            'only_week' => $s['only_week'] === null ? null : (int) $s['only_week'],
+            'name'      => (string) $s['name'],
+            'focus'     => (string) $s['focus'],
+            'weekday'   => (int) $s['weekday'],
+            'slots'     => $bySession[(int) $s['id']] ?? [],
         ], $sessions);
     }
 

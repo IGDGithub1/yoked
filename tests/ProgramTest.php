@@ -70,22 +70,23 @@ final class ProgramTest extends TestCase
         self::assertSame(['training', 'training', 'training'], array_column($program['sessions'], 'kind'));
         $first = $program['sessions'][0];
         self::assertSame('Full body: squat and bench', $first['name']);
-        self::assertSame(45, $first['minutes']);
-        $slot = $first['slots'][0];
+        self::assertSame(50, $first['minutes']);
+        self::assertSame('dead-bug', $first['slots'][0]['exercise']['slug'], 'the core wake-up opens the session');
+        $slot = $first['slots'][1];
         self::assertSame(['slug' => 'back-squat', 'name' => 'Back Squat', 'category' => 'strength'], $slot['exercise']);
         self::assertSame(['unit' => 'reps', 'min' => 6, 'max' => 10], $slot['target']);
         self::assertSame(3, $slot['sets']);
         self::assertSame(2, $slot['rir']);
         self::assertSame('Brace before each rep.', $slot['note']);
-        self::assertSame(['unit' => 'seconds', 'min' => 30, 'max' => 45], $program['sessions'][2]['slots'][5]['target']);
+        self::assertSame(['unit' => 'seconds', 'min' => 30, 'max' => 45], $program['sessions'][2]['slots'][6]['target']);
 
         // Four weeks, worked out from the scheme.
         self::assertSame(['Calibrate', 'Build', 'Push', 'Lighter week'], array_column($program['weeks'], 'label'));
         self::assertSame([false, false, false, true], array_column($program['weeks'], 'deload'));
         $targets = array_column($program['weeks'][0]['targets'], null, 'slot_id');
-        self::assertSame(['slot_id' => $slot['id'], 'sets' => 3, 'rir' => 3], $targets[$slot['id']]);
+        self::assertSame(['slot_id' => $slot['id'], 'sets' => 3, 'min' => 6, 'max' => 10, 'rir' => 3], $targets[$slot['id']]);
         $deload = array_column($program['weeks'][3]['targets'], null, 'slot_id');
-        self::assertSame(['slot_id' => $slot['id'], 'sets' => 2, 'rir' => 3], $deload[$slot['id']]);
+        self::assertSame(['slot_id' => $slot['id'], 'sets' => 2, 'min' => 6, 'max' => 10, 'rir' => 3], $deload[$slot['id']]);
         self::assertNull($program['weeks'][0]['starts_on']);
 
         // What Claude was sent.
@@ -93,7 +94,7 @@ final class ProgramTest extends TestCase
         $request = $this->sent(0);
         self::assertSame('program', $request->purpose);
         self::assertSame('high', $request->effort);
-        self::assertStringContainsString('Training sessions: exactly 3.', (string) $request->messages[0]['content']);
+        self::assertStringContainsString('Sessions: exactly 3, one for each training day.', (string) $request->messages[0]['content']);
 
         // And what it cost.
         $call = $this->db->one('SELECT * FROM ai_calls');
@@ -150,11 +151,120 @@ final class ProgramTest extends TestCase
         self::assertSame(['training', 'cardio', 'training', 'cardio', 'training'], array_column($sessions, 'kind'));
     }
 
+    public function testEasySessionsCanGoOnOtherDaysWhenMostlyIsChosen(): void
+    {
+        $days = ['days' => ['mon', 'wed', 'fri'], 'rule' => 'mostly'];
+        $browser = $this->ready(['cardio' => 'sessions', 'experience' => 'beginner', 'preferred_days' => $days]);
+        $program = F::program();
+        $program['cardio_sessions'] = [F::session('Easy ride', 'Steady cardio', [F::slot('upright-bike', 1, 1200, 1800, null, 30)], null)];
+        $this->claude->queue(FakeClaude::json($program));
+        $browser->post('programs');
+
+        $sessions = $this->data($browser->get('programs/current'))['program']['sessions'];
+        // Every picked day has training, so the ride goes on another day.
+        self::assertSame([1, 2, 3, 5], array_column($sessions, 'weekday'));
+        self::assertSame([false, true, false, false], array_column($sessions, 'optional'));
+    }
+
+    public function testCardioDaysArePartOfTheProgramAndBuildEachWeek(): void
+    {
+        $browser = $this->ready(['goal' => 'endurance', 'days_per_week' => 4, 'preferred_days' => ['days' => ['mon', 'tue', 'thu', 'fri'], 'rule' => 'only']]);
+        $this->claude->queue(FakeClaude::json(F::cardioProgram()));
+        $browser->post('programs');
+        $program = $this->data($browser->get('programs/current'))['program'];
+        self::assertSame('draft', $program['status'], (string) json_encode($program['failure']));
+
+        $sessions = $program['sessions'];
+        // Lifting Monday and Thursday, cardio between: the two full-body sessions are not back to back.
+        self::assertSame([1, 2, 4, 5], array_column($sessions, 'weekday'));
+        self::assertSame(['training', 'cardio', 'training', 'cardio'], array_column($sessions, 'kind'));
+        self::assertSame(['A', 'B', 'C', 'D'], array_column($sessions, 'code'));
+        self::assertSame([false, false, false, false], array_column($sessions, 'optional'));
+        // A cardio day gets the warm-up: 5 + 1.5 to set up + 30 minutes of rowing.
+        self::assertSame(35, $sessions[1]['minutes']);
+
+        // The steady row builds to its full length in week 3 and eases off in week 4.
+        $row = $sessions[1]['slots'][0]['id'];
+        $intervals = $sessions[3]['slots'][0]['id'];
+        $squat = $sessions[0]['slots'][1]['id'];
+        $target = static fn(array $week, int $slot): array => array_column($week['targets'], null, 'slot_id')[$slot];
+        self::assertSame([1200, 1380, 1500, 1080], array_map(static fn(array $w): int => $target($w, $row)['min'], $program['weeks']));
+        self::assertSame([6, 7, 8, 5], array_map(static fn(array $w): int => $target($w, $intervals)['sets'], $program['weeks']));
+        self::assertSame([3, 3, 3, 2], array_map(static fn(array $w): int => $target($w, $squat)['sets'], $program['weeks']));
+        self::assertNull($target($program['weeks'][0], $row)['rir']);
+        self::assertNotSame('', $program['weeks'][0]['cardio_note']);
+
+        $message = (string) $this->sent(0)->messages[0]['content'];
+        self::assertStringContainsString('Cardio days among them (kind "cardio"): exactly 2; the other 2 are lifting sessions.', $message);
+    }
+
+    public function testABonusSessionComesInTheHardestWeekOnly(): void
+    {
+        $browser = $this->ready(['preferred_days' => ['days' => ['mon', 'tue', 'thu'], 'rule' => 'mostly']]);
+        $program = F::program();
+        $program['bonus_session'] = F::session('Bonus: shoulders and arms', 'A little extra for the hardest week', [
+            F::slot('dead-bug', 1, 6, 8, 3, 30),
+            F::slot('db-lateral-raise', 3, 12, 15, 1, 60),
+            F::slot('db-curl', 3, 10, 12, 1, 60, null, 'A'),
+            F::slot('triceps-pushdown', 3, 10, 12, 1, 60, null, 'A'),
+        ]);
+        $this->claude->queue(FakeClaude::json($program));
+        $browser->post('programs');
+        $output = $this->data($browser->get('programs/current'))['program'];
+        self::assertSame('draft', $output['status'], (string) json_encode($output['failure']));
+
+        $sessions = array_column($output['sessions'], null, 'code');
+        $bonus = $sessions['D'];
+        self::assertSame('Bonus: shoulders and arms', $bonus['name']);
+        self::assertTrue($bonus['optional']);
+        self::assertSame(3, $bonus['only_week']);
+        // Not on a training day, and as far from them as it can be: Saturday.
+        self::assertSame(6, $bonus['weekday']);
+        foreach ($output['weeks'] as $week) {
+            $ids = array_column($week['days'], 'session_id');
+            self::assertSame($week['number'] === 3, in_array($bonus['id'], $ids, true), "week {$week['number']}");
+            self::assertCount($week['number'] === 3 ? 4 : 3, $ids);
+        }
+
+        // A revision sees it as Claude wrote it.
+        $this->claude->queue(FakeClaude::json($program));
+        $browser->post("programs/{$output['id']}/revise", ['note' => 'Fine as it is.']);
+        $message = (string) $this->sent(1)->messages[0]['content'];
+        self::assertStringContainsString('"bonus_session": {', $message);
+        self::assertStringContainsString('"kind": "lifting"', $message);
+    }
+
+    public function testOptionalSessionsAreTheSameEveryWeek(): void
+    {
+        $days = ['days' => ['mon', 'tue', 'thu', 'fri'], 'rule' => 'mostly'];
+        $browser = $this->ready(['goal' => 'endurance', 'days_per_week' => 4, 'cardio' => 'sessions', 'preferred_days' => $days]);
+        $program = F::cardioProgram();
+        $program['cardio_sessions'] = [F::session('Easy spins', 'Light rounds on the bike', [F::slot('upright-bike', 6, 30, 45, null, 60)], null)];
+        $program['bonus_session'] = F::session('Bonus sprints', 'Short, hard rounds', [F::slot('rower', 6, 30, 40, null, 90)], 'cardio');
+        $this->claude->queue(FakeClaude::json($program));
+        $browser->post('programs');
+        $output = $this->data($browser->get('programs/current'))['program'];
+        self::assertSame('draft', $output['status'], (string) json_encode($output['failure']));
+
+        $byName = array_column($output['sessions'], null, 'name');
+        $easy = $byName['Easy spins'];
+        $bonus = $byName['Bonus sprints'];
+        // Shown to the nearest 5 minutes. Easy cardio is its own warm-up: 1.5 to set up
+        // + 6 x 45 s + 5 x 60 s rest = 11 minutes, about 10.
+        self::assertSame(10, $easy['minutes']);
+        // A cardio bonus gets one, as the checks counted it: 5 + 1.5 + 6 x 40 s + 5 x 90 s = 18
+        // minutes, about 20 (13, about 15, without it).
+        self::assertSame(20, $bonus['minutes']);
+        // The lighter week leaves the easy rounds as written.
+        $sets = static fn(array $week): int => array_column($week['targets'], null, 'slot_id')[$easy['slots'][0]['id']]['sets'];
+        self::assertSame([6, 6, 6, 6], array_map($sets, $output['weeks']));
+    }
+
     public function testABrokenProgramGetsOneRepairRound(): void
     {
         $browser = $this->ready();
         $broken = F::program();
-        $broken['sessions'][0]['exercises'][0]['sets'] = 8;
+        $broken['sessions'][0]['exercises'][1]['sets'] = 8;
         $this->claude->queue(FakeClaude::json($broken), FakeClaude::json(F::program()));
 
         $browser->post('programs');
@@ -167,7 +277,7 @@ final class ProgramTest extends TestCase
         // Claude's own answer goes back as it came, then the problems.
         self::assertSame('assistant', $repair->messages[1]['role']);
         self::assertSame([['type' => 'text', 'text' => json_encode($broken)]], $repair->messages[1]['content']);
-        self::assertStringContainsString('exercise 1 (back-squat): 8 sets; use 1 to 6.', (string) $repair->messages[2]['content']);
+        self::assertStringContainsString('exercise 2 (back-squat): 8 sets; use 1 to 6.', (string) $repair->messages[2]['content']);
         self::assertSame($this->sent(0)->system, $repair->system);
         self::assertSame(['program', 'program_repair'], array_column($this->db->all('SELECT purpose FROM ai_calls ORDER BY id'), 'purpose'));
     }
@@ -176,7 +286,7 @@ final class ProgramTest extends TestCase
     {
         $browser = $this->ready();
         $broken = F::program();
-        $broken['sessions'][0]['exercises'][0]['sets'] = 8;
+        $broken['sessions'][0]['exercises'][1]['sets'] = 8;
         $this->claude->queue(FakeClaude::json($broken), FakeClaude::json($broken));
 
         $browser->post('programs');
@@ -326,7 +436,7 @@ final class ProgramTest extends TestCase
         $draftId = $this->data($browser->post('programs'))['program']['id'];
 
         $revised = F::program();
-        $revised['sessions'][0]['exercises'][4] = F::slot('cable-lateral-raise', 3, 12, 15, 1, 60);
+        $revised['sessions'][0]['exercises'][5] = F::slot('cable-lateral-raise', 3, 12, 15, 1, 60);
         $this->claude->queue(FakeClaude::json($revised));
         $response = $browser->post("programs/{$draftId}/revise", ['note' => '  Cables instead of dumbbells for raises, please.  ']);
         self::assertSame(202, $response->status);
@@ -337,7 +447,7 @@ final class ProgramTest extends TestCase
         self::assertSame('draft', $program['status']);
         self::assertSame($draftId, $program['revises_id']);
         self::assertSame('Cables instead of dumbbells for raises, please.', $program['revision_note']);
-        self::assertSame('cable-lateral-raise', $program['sessions'][0]['slots'][4]['exercise']['slug']);
+        self::assertSame('cable-lateral-raise', $program['sessions'][0]['slots'][5]['exercise']['slug']);
         self::assertSame('archived', $this->db->value('SELECT status FROM programs WHERE id = ?', [$draftId]));
 
         $request = $this->sent(1);

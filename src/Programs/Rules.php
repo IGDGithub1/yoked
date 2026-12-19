@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Yoked\Programs;
 
 use Yoked\Quiz\Cardio;
+use Yoked\Quiz\DayRule;
 use Yoked\Quiz\Experience;
+use Yoked\Quiz\Goal;
 
 /**
  * The fixed rules a program must meet, worked out for one person.
@@ -23,6 +25,10 @@ final readonly class Rules
 
     public const int MIN_SETS = 1;
     public const int MAX_SETS = 6;
+    /** Cardio may have more sets: rounds of intervals. */
+    public const int MAX_CARDIO_SETS = 10;
+    /** The core wake-up that opens a lifting session: a set or two, to switch the bracing on. */
+    public const int MAX_WAKE_UP_SETS = 2;
     public const int MIN_REST = 30;
     public const int MAX_REST = 300;
     public const int MAX_RIR = 4;
@@ -54,22 +60,43 @@ final readonly class Rules
 
     /**
      * @param array<string, array{min: float|null, max: int}> $volume group => weekly limits
+     * @param array{int, int} $cardioDays
      */
     public function __construct(
+        /** Training days a week: every session in `sessions`, lifting and cardio days alike. */
         public int $sessions,
         public int $minutes,
         public array $volume,
         public Cardio $cardio,
-        /** Days the person can train on that have no training session. */
+        /** Days an easy cardio session could go on: days allowed that have no session. */
         public int $freeDays = 7,
+        public Goal $goal = Goal::Muscle,
+        /** How many of the training days are cardio days, fewest and most. */
+        public array $cardioDays = [0, 0],
+        /** Whether an optional bonus session goes in the hardest week. */
+        public bool $bonus = false,
+        /** Whether lifting sessions open with a core wake-up (there is an exercise for it). */
+        public bool $wakeUp = true,
+        /** Whether there is any cardio exercise to use. */
+        public bool $hasCardio = true,
     ) {
     }
 
     /** @param array<string, Candidate> $candidates */
     public static function for(Brief $brief, array $candidates): self
     {
+        $hasCardio = false;
+        $wakeUp = false;
+        foreach ($candidates as $candidate) {
+            $hasCardio = $hasCardio || $candidate->isCardio();
+            $wakeUp = $wakeUp || $candidate->isWakeUp();
+        }
+        $cardioDays = $hasCardio ? $brief->goal->cardioDays($brief->days) : [0, 0];
+
         [$low, $high] = self::BANDS[$brief->experience->value];
-        $scale = min(1.0, $brief->days * $brief->minutes / self::FULL_VOLUME_MINUTES);
+        // Cardio days do no lifting: the lower limits scale with the fewest lifting days.
+        $liftingDays = $brief->days - $cardioDays[1];
+        $scale = min(1.0, $liftingDays * $brief->minutes / self::FULL_VOLUME_MINUTES);
 
         $focus = [];
         foreach ($brief->focus as $area) {
@@ -88,7 +115,8 @@ final readonly class Rules
         $volume = [];
         foreach (MuscleGroup::cases() as $group) {
             $min = null;
-            if ($group->hasLowerLimit() && isset($trained[$group->value])) {
+            // Improving cardio keeps lifting light: no lower limits, only upper ones.
+            if ($group->hasLowerLimit() && isset($trained[$group->value]) && $brief->goal !== Goal::Endurance) {
                 // Rounded down to a half set.
                 $min = floor($low * $scale * 2) / 2;
             }
@@ -97,8 +125,16 @@ final readonly class Rules
                 'max' => $high + (isset($focus[$group->value]) ? self::FOCUS_EXTRA : 0),
             ];
         }
-        $freeDays = max(0, count(Schedule::available($brief->preferredDays)) - $brief->days);
-        return new self($brief->days, $brief->minutes, $volume, $brief->cardio, $freeDays);
+        // Only the days picked: easy sessions go on picked days without a session. Otherwise
+        // they may go on any day without one.
+        $allowed = $brief->dayRule === DayRule::Only ? count(Schedule::available($brief->preferredDays)) : 7;
+        $freeDays = max(0, $allowed - $brief->days);
+        // A bonus session in the hardest week: past the first six months, when sessions may go
+        // on other days (or any day works), and a day is left after the most easy sessions.
+        $bonus = $brief->experience !== Experience::Beginner
+            && ($brief->dayRule !== DayRule::Only || $brief->preferredDays === [])
+            && 7 - $brief->days - self::extras($brief->cardio, $freeDays, $hasCardio)[1] >= 1;
+        return new self($brief->days, $brief->minutes, $volume, $brief->cardio, $freeDays, $brief->goal, $cardioDays, $bonus, $wakeUp, $hasCardio);
     }
 
     /** The longest a session's estimate may be. */
@@ -108,17 +144,29 @@ final readonly class Rules
     }
 
     /**
-     * The fewest and most separate cardio sessions: one or two, on the free days, when they were
-     * asked for. The quiz makes sure there is a free day then.
+     * The fewest and most optional easy cardio sessions: one or two, on free days, when they were
+     * asked for. With only the days picked, the quiz makes sure there is a free day then.
      *
      * @return array{int, int}
      */
     public function cardioSessions(): array
     {
-        if ($this->cardio !== Cardio::Sessions || $this->freeDays === 0) {
+        return self::extras($this->cardio, $this->freeDays, $this->hasCardio);
+    }
+
+    /** Whether lifting sessions end with a cardio finisher: asked for, or part of the goal. */
+    public function finishers(): bool
+    {
+        return $this->hasCardio && ($this->cardio === Cardio::Finisher || $this->goal->finisher());
+    }
+
+    /** @return array{int, int} */
+    private static function extras(Cardio $cardio, int $freeDays, bool $hasCardio): array
+    {
+        if ($cardio !== Cardio::Sessions || $freeDays === 0 || !$hasCardio) {
             return [0, 0];
         }
-        return [1, min(self::MAX_CARDIO_SESSIONS, $this->freeDays)];
+        return [1, min(self::MAX_CARDIO_SESSIONS, $freeDays)];
     }
 
     public static function experienceBand(Experience $experience): string
