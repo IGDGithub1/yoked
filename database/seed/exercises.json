@@ -4367,7 +4367,10 @@
     "primary_muscles": [
       "quadriceps"
     ],
-    "secondary_muscles": [],
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
     "aliases": [
       "BSS",
       "Bulgarian Split Squats",
@@ -7527,7 +7530,10 @@
     "primary_muscles": [
       "hamstrings"
     ],
-    "secondary_muscles": [],
+    "secondary_muscles": [
+      "glutes",
+      "lower_back"
+    ],
     "aliases": [
       "DB RDL",
       "Dumbbell RDL"
@@ -11325,7 +11331,8 @@
     ],
     "secondary_muscles": [
       "calves",
-      "glutes"
+      "glutes",
+      "hamstrings"
     ],
     "aliases": [],
     "programmable": true,
@@ -11464,10 +11471,10 @@
     "load_type": "bodyweight",
     "equipment": [],
     "primary_muscles": [
-      "hamstrings"
+      "glutes"
     ],
     "secondary_muscles": [
-      "glutes"
+      "hamstrings"
     ],
     "aliases": [
       "Butt Lift (Bridge)"
@@ -11576,8 +11583,7 @@
     "secondary_muscles": [
       "calves",
       "glutes",
-      "hamstrings",
-      "shoulders"
+      "hamstrings"
     ],
     "aliases": [],
     "programmable": true,
@@ -14226,6 +14232,7 @@
       "quadriceps"
     ],
     "secondary_muscles": [
+      "calves",
       "glutes",
       "hamstrings"
     ],
@@ -31330,7 +31337,11 @@
     "primary_muscles": [
       "quadriceps"
     ],
-    "secondary_muscles": [],
+    "secondary_muscles": [
+      "calves",
+      "glutes",
+      "hamstrings"
+    ],
     "aliases": [],
     "programmable": true,
     "cues": [],
