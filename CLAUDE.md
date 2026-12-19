@@ -39,7 +39,8 @@ php -S 127.0.0.1:8080 bin/dev-router.php
 php bin/migrate.php [--status]
 php bin/seed-exercises.php             # make the exercise tables match the seed file
 php bin/user.php create --email=... --name="..."
-php bin/program.php --email=... --dry-run   # print the prompt; counts tokens unless --no-count
+php bin/program.php --email=... --dry-run          # print the prompt and schema; sends nothing
+php bin/program.php --email=... --check=reply.json  # check a program written offline against the rules
 ```
 
 Tests need local MySQL; defaults are in `phpunit.xml.dist` (`yoked_test`, user `yoked`). The test
@@ -87,8 +88,12 @@ database/seed/           exercises.json, the library's source of truth, and its 
 **Claude API**
 - Model `claude-opus-5-5`. Use the official PHP SDK, structured outputs for anything code reads,
   and streaming for long requests. Set `effort` explicitly (its default on this model is medium).
-- Tests use a fake client and never call the API. A live call costs money: ask the owner before
-  running one, and run new prompts on dev first.
+- **Never call the live API yourself, for any reason**: not for tests, not to try a prompt, not
+  even free endpoints such as token counting (`--count`). The owner runs every live call, by hand,
+  on dev. The first version burned through credit by testing against the API.
+- Tests use `FakeClaude`. To try a prompt change offline, print it with `bin/program.php --dry-run`,
+  have a subagent play the coach and write the JSON, and check it with `--check`. The local
+  config has no API key; keep it that way.
 - Log every call (tokens, cost, duration, stop reason) to `ai_calls` once that table exists.
 
 **Database**

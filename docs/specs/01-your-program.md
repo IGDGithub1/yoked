@@ -55,7 +55,7 @@ validates the answers, so the app and the prompt can never disagree about them.
 | 1 | What is your main goal? | One of: build muscle, get stronger, lose fat and keep muscle, general fitness | Rep ranges, rest, exercise order |
 | 2 | How long have you been training consistently? | Under 6 months, 6 months to 2 years, over 2 years | Volume limits, exercise difficulty, week-to-week scheme |
 | 3 | How many days a week can you train? | 2 to 6 | Number of sessions; the split |
-| 4 | Which days work best? | Weekday picker, optional | When sessions land |
+| 4 | Which days can you train? | Weekday picker, optional; at least as many days as question 3 | The only days sessions go on |
 | 5 | How long can a session be? | 30, 45, 60, 75, or 90 minutes | Exercises and sets per session (checked by code) |
 | 6 | Where do you train? | Commercial gym, home gym, minimal equipment | Starting equipment list for question 7 |
 | 7 | What equipment do you have? | Checklist, filled in from question 6 | Which exercises are allowed (checked by code) |
@@ -63,7 +63,7 @@ validates the answers, so the app and the prompt can never disagree about them.
 | 9 | Any exercises you will not do? | Pick from the library, optional | Hard exclusions (checked by code) |
 | 10 | Any exercises you love? | Pick from the library, optional | Preferences Claude tries to keep |
 | 11 | Anything to focus on? | Up to two: chest, back, shoulders, arms, glutes, legs, core | Extra volume for those areas |
-| 12 | How much cardio do you want in the plan? | None, a short finisher, or separate sessions | Cardio slots |
+| 12 | Do you want cardio too? | No cardio, a short finish at the end of some sessions, or easy sessions on free days | Cardio slots |
 | 13 | Weights in pounds or kilograms? | lb or kg | Display only; saved to the account |
 | 14 | Anything else your coach should know? | Free text, optional | Passed to Claude as written |
 
@@ -90,9 +90,12 @@ in `src/Quiz/`); the app draws its screens from `GET /api/quiz`.
 - **Required:** goal, experience, days, session length, where you train, equipment, cardio and
   units. The rest can be skipped. Free text is capped at 500 characters for the limitations note
   and 1,000 for question 14.
-- **To settle when generation is built:** "separate sessions" for cardio. The validation rule
-  below asks for exactly one session per training day, so cardio sessions would sit on the days
-  off, placed by code.
+- **Answers that clash** (December 2026, after the first live program). Fewer days picked than
+  days trained is refused, and so are easy cardio sessions when every picked day already has
+  training. An earlier answer that makes a later one clash (training more days, say) is saved,
+  and the quiz sends the person back to the later question; no program is made until it fits.
+  Changed because the first live program put a cardio session on Sunday for someone who had
+  picked Monday to Friday, and gave them six days when they had asked for four.
 
 ## What a program is
 
@@ -174,8 +177,8 @@ to 4 minutes after its response, writing a heartbeat every 10 seconds.
 
 ### Validation rules (code)
 
-- Exactly as many training sessions as the training days chosen. With separate cardio sessions
-  asked for, 1 or 2 cardio sessions as well (never more than the days left in the week); they
+- Exactly as many training sessions as the training days chosen. With easy cardio sessions
+  asked for, 1 or 2 of them as well, never more than the picked days left without training; they
   hold only cardio exercises.
 - Every exercise is in the candidate list. No exercise twice in one session. 2 to 10 exercises
   a session.
@@ -195,6 +198,12 @@ to 4 minutes after its response, writing a heartbeat every 10 seconds.
   counted and how the lower limit scales. The lower limit applies to chest, back, shoulders,
   quadriceps, hamstrings and glutes; arms, calves and core have only the upper limit. A focus
   area may go 4 sets higher.
+- **Big before small.** In a session, an isolation exercise never comes before a compound lift
+  (squat, hinge, lunge, push or pull) that works the same muscle group, as its main or a
+  secondary muscle: rows before curls, presses before raises, squats before leg extensions.
+  Claude is also asked to put core work late, to keep exercises on the same equipment together
+  where that does not break the order, and to pair supersets at one station. (Added December
+  2026, from the owner's review of the first live program.)
 - Text fields have length limits. Claude is asked for a rationale under 120 words; code allows
   up to 140.
 
@@ -287,11 +296,16 @@ December 2026. What the code does where the plan above left a choice, and where 
   equipment or exclusions) has no lower limit.
 - **Muscle groups:** back is lats, middle back and traps; core is abdominals and lower back;
   arms are biceps and triceps; the legs focus means quadriceps, hamstrings and calves.
-- **Days.** Code picks training days from the user's preferred days: all of them when the count
-  matches, otherwise the set with the fewest back-to-back days, then the widest spacing.
-  Sessions are then put on days so that consecutive days share as few muscle groups as possible.
-  Training sessions are lettered in day order (A, B, C); separate cardio sessions go on free days
-  and are lettered after them.
+- **Days.** Nothing goes on a day the person did not pick (none picked means any day). Code
+  picks training days from the picked days: all of them when the count matches, otherwise the
+  set with the fewest back-to-back days, then the shortest run of days in a row (so four of
+  Monday to Friday is Mon, Tue, Thu, Fri, not three in a row), then the widest spacing. Sessions
+  are then put on days so that consecutive days share as few muscle groups as possible. Training
+  sessions are lettered in day order (A, B, C).
+- **Easy cardio sessions** go only on picked days without training: one or two, never more than
+  there are such days. The app shows them as optional, without a letter, and says what the week
+  holds ("4 training days, plus 1 optional easy cardio day"). Their screen has no week tabs and
+  none of the lifting advice: they are the same every week.
 - **Revisions are new drafts.** "Not quite" makes a new draft from the old one and the note; the
   old draft is archived once the new one is saved, and stays as it was if the revision fails.
   Slot ids are new in each draft. They are permanent from the moment a program is started.
@@ -312,6 +326,20 @@ December 2026. What the code does where the plan above left a choice, and where 
 - **The prompt** is versioned (`Prompt::VERSION`) and stored on each program. The user's own
   words (the limitations note and other notes) go in tags, with `<` and `>` replaced, so they
   cannot close the tag. `bin/program.php --email=... --dry-run` prints it.
+
+## Later steps
+
+Ideas from the owner's review of the first live program (December 2026), for after step 1.
+
+- **Weights set by the program.** Rather than a one-rep-max test before the program starts,
+  week 1 already finds working weights: each set stops with 3 reps left in the tank. Step 2 logs
+  the weight and reps; from them the program can estimate each lift's maximum (weight and reps,
+  plus the reps left) and set the weight for each later week, at the percentage that suits the
+  rep target, rounded to the person's plates. It gives the same result without a heavy single
+  done alone, works for exercises a max test does not suit (raises, curls, machines), and needs
+  no extra test day.
+- **Grouping by equipment** beyond what the prompt already asks for, if programs still send the
+  person back and forth across the gym.
 
 ## Decisions
 
