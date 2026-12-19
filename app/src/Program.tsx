@@ -632,7 +632,7 @@ function SessionList({
   const dates = new Map(week?.days.map((d) => [d.session_id, d.date]) ?? []);
   const shown = program.sessions.filter((s) => s.only_week === null || everyWeek || s.only_week === week?.number);
   const started = program.status === 'active' && week !== null && !everyWeek;
-  // A week that is over: its sessions never done say so, in grey.
+  // A session never done says so, in grey: "Not done yet" while its week lasts, "Not done" after.
   const over = week?.starts_on != null && today !== undefined && isoDate(addDays(parseDate(week.starts_on), 7)) <= today;
   return (
     <>
@@ -681,7 +681,9 @@ function SessionList({
                     </span>
                   )}
                   {workout?.status === 'open' && <span className="session-status">In progress</span>}
-                  {started && !workout && over && !session.optional && <span className="session-status session-status--missed">Not done</span>}
+                  {started && !workout && !session.optional && (over || (date !== null && today !== undefined && date < today)) && (
+                    <span className="session-status session-status--missed">{over ? 'Not done' : 'Not done yet'}</span>
+                  )}
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›

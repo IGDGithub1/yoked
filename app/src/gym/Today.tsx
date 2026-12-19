@@ -71,16 +71,14 @@ export function Today({
   const todo = todays.find((e) => e.workout === null && !e.session.optional) ?? todays.find((e) => e.workout === null);
   const doneToday = entries.filter((e) => e.workout?.status === 'finished' && e.workout.done_on === today);
   const later = nextSession(program, day.week, today, entries);
-  const others = entries.filter((e) => e.workout === null && e !== todo);
   const label = `Week ${day.week}`;
 
-  let main;
   if (open?.workout) {
     const workout = gym.workouts[open.workout.id];
     const items = plan(open.session, program.weeks[day.week - 1]);
     const done = workout ? counts(workout.sets) : new Map<number, number>();
     const finished = items.filter((i) => isDone(i, done, new Set())).length;
-    main = (
+    return (
       <section className="card stack today">
         <p className="label">In progress · {label}</p>
         <p className="today-title">{open.session.name}</p>
@@ -95,7 +93,7 @@ export function Today({
       </section>
     );
   } else if (todo) {
-    main = (
+    return (
       <section className="card stack today today--up">
         <p className="label">Today · {label}</p>
         <div>
@@ -113,7 +111,7 @@ export function Today({
     );
   } else if (doneToday.length > 0) {
     const last = doneToday[doneToday.length - 1]!;
-    main = (
+    return (
       <section className="card stack today">
         <p className="label">Today · {label}</p>
         <p className="today-title today-done">
@@ -130,7 +128,7 @@ export function Today({
       </section>
     );
   } else {
-    main = (
+    return (
       <section className="card stack today">
         <p className="label">Today · {label}</p>
         <p className="today-title">Rest day.</p>
@@ -138,36 +136,6 @@ export function Today({
       </section>
     );
   }
-
-  return (
-    <>
-      {main}
-      {others.length > 0 && (
-        <section className="stack">
-          <h2 className="section-title">Also this week</h2>
-          <ul className="also">
-            {others.map((e) => (
-              <li key={e.session.id}>
-                <span className="also-main">
-                  <span className="session-name">
-                    {e.session.name}
-                    {e.session.optional && <span className="pill pill--inline">Optional</span>}
-                  </span>
-                  <span className="muted small">
-                    {e.date ? parseDate(e.date).toLocaleDateString(undefined, { weekday: 'long' }) : ''}
-                    {e.date && e.date < today ? ', not done yet' : ''} · about {e.session.minutes} min
-                  </span>
-                </span>
-                <a className="button button--soft button--small button--link" href={`#/session/${e.session.id}/week/${day.week}`}>
-                  Start
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  );
 }
 
 /** "Lower B, Thursday": the next training session after today, this week or next. */

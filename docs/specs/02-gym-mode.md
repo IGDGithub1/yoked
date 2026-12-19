@@ -575,3 +575,6 @@ after that review, December 2026; where it differs from the batch 2 notes above,
   in the same sheet.
 - **Optional sessions** say why in one muted line (an easy day, or the hardest week's bonus).
 - **The week list** shows each session's length, not its focus, once the program has started.
+- **No "Also this week"** on the home screen: it repeated the week list below it. Any session
+  starts from the week list, where one from earlier in the week, not done, says "Not done yet"
+  ("Not done" once its week is over). The owner chose this after seeing the round above.

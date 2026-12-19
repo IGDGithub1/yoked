@@ -32,9 +32,9 @@ async function openOnline(page: Page, email: string) {
   await page.waitForLoadState('networkidle');
 }
 
-/** Start the first session on offer, today's or another of this week's. */
+/** Start the first session on offer: today's, or else the week's first training session. */
 async function startWorkout(page: Page): Promise<string> {
-  await page.locator('.today a:has-text("Start"), .also a:has-text("Start")').first().click();
+  await page.locator('.today a:has-text("Start"), .sessions a.session-link:has(.code)').first().click();
   await page.getByText('Start workout').click();
   await expect(page.locator('.gym-header')).toBeVisible();
   return workoutId(page);
