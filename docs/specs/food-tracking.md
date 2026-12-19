@@ -1,7 +1,7 @@
 # Food tracking
 
-**Status: approved, after the profile.** Written December 2026; the owner answered the questions
-on December 19, 2026 (under "Decisions" at the end). It is built once the profile
+**Status: approved; batch 1 (the server) built.** Written December 2026; the owner answered the
+questions on December 19, 2026 (under "Decisions" at the end). It is built once the profile
 (`docs/specs/profile.md`) is done, since its targets come from there. The owner asked for it while
 step 2's checkpoint runs: "I'd like to be able to start
 nutrition tracking in this first version. Meal prep and shopping lists can wait for future
@@ -194,3 +194,52 @@ Answered by the owner, December 19, 2026.
 
 The owner also changed the principles: food and training are built in tandem, so food work does
 not wait for step 2's checkpoint.
+
+## Built
+
+Batch 1, the server, on the branch, December 2026. Where the code differs from the plan above,
+or settles what it left open:
+
+- **Changes through `POST /api/sync`**, four new kinds beside the gym's (`src/Food/FoodChanges.php`):
+  - `food` adds or changes a food eaten: `{ id, at, date, meal, food, amount, unit, source,
+    reference? }`, where `food` is `{ name, serving, serving_g, calories, protein, carbs, fibre,
+    fat }` for one serving. The id is the entry's, made on the phone; the whole entry is sent
+    each time, and the newest wins.
+  - `food_remove` `{ id, at }`: removed stays removed.
+  - `favourite` `{ id, at, food, reference?, starred }`: a food is its name and serving
+    (without regard to case or accents), so the star on any entry finds the same favourite. An
+    unstar is kept, so a star sent late cannot undo it.
+  - `weight` `{ id, at, date, kg }`: the profile's body weights, one a day.
+- **An amount is servings or grams** (`unit`); grams need the serving's weight. Quick adds and
+  foods by hand may leave protein, carbs, fibre and fat empty; they count as nothing in the
+  totals. Calories are always needed.
+- **A day can be logged up to today anywhere in the world** (a day past today in UTC), so every
+  time zone's today works without the server knowing which one the phone is in; not before 2000.
+- **The day** (`GET /api/food/day`) gives each entry with its numbers for one serving and for
+  what was eaten, whether it is starred, the totals, the day's weight, the targets (null until
+  the profile is done) and the person's today.
+- **Usuals** (`GET /api/food/usuals`): starred favourites first, by name, with the numbers they
+  were starred with; then foods eaten in the last 90 days, most often first, at most 60. Each has
+  the amount last eaten, how many times, and at which meals, so the add panel can put a meal's
+  own usuals first.
+- **Search checks a food's grams and calories.** Claude's reply also gives **alcohol**, in
+  grams, used only for the check: without it a beer or a glass of wine fails "calories within
+  reason of 4/4/9", since alcohol holds 7 kcal a gram. A food is dropped when its calories are
+  more than 20 kcal or a fifth from 4 per gram of protein and carbs, 2 per gram of fibre (inside
+  the carbs), 9 per gram of fat and 7 per gram of alcohol; when it has more fibre than carbs; or
+  when its grams of protein, carbs, fat and alcohol weigh more than the serving. Found nothing,
+  or Claude declined: an empty list. Claude could not be asked, or its reply was cut off or
+  unreadable: 503, "Searching is not working right now. Add it by hand, or from your usuals."
+- **Barcodes:** a lookup Open Food Facts cannot answer (down, slow) says so (503) rather than
+  ask Claude. **Claude's guess at an unknown code is not kept,** so a wrong guess does not stick
+  for 90 days; it counts as a search against the 60 an hour, and calls are logged with purpose
+  `food_barcode`. Barcode lookups are limited to 120 an hour. Open Food Facts' name gets its
+  brand in front when the name lacks it; energy given only in kJ is converted; a drink's
+  millilitres are taken as grams.
+- **Settings:** `food.user_agent` in `config.php` is the User-Agent sent to Open Food Facts
+  (an app name and a way to reach the owner); without it a plain one is sent.
+- **Checked:** `tests/FoodTest.php` (the day, sync twice changing nothing, another account's
+  entry, every check, favourites, usuals, weights, time zones) and `tests/FoodSearchTest.php`
+  (search with FakeClaude: two foods, dropped foods, a refusal, failures, the limit; barcodes with
+  a fake Open Food Facts: the cache, a guess, unknown codes, an outage; Open Food Facts' answers
+  read, and the request it is sent, with canned HTTP responses).

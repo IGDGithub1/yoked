@@ -32,9 +32,11 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
 - Food runs in tandem with training (`docs/PRINCIPLES.md`, "The plan"): when training waits on
   the users, work moves to food. The profile (`docs/specs/profile.md`, approved) is built and on
   dev: the questions a new account answers first, a nudge for existing accounts, targets worked
-  out by code, and a bottom bar with Training, Food and You. Next: the owner fills it in and
-  checks the targets; then food tracking (`docs/specs/food-tracking.md`, approved). What the
-  owner finds while training is fixed first.
+  out by code, and a bottom bar with Training, Food and You. The owner fills it in and checks
+  the targets. Food tracking (`docs/specs/food-tracking.md`, approved) is under way: batch 1, the
+  server (foods, favourites and weights through `POST /api/sync`, the day, usuals, search by
+  Claude, barcodes through Open Food Facts), is on the branch; next, the screens. What the owner
+  finds while training is fixed first.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
@@ -80,6 +82,8 @@ src/Profile/             the profile: questions, answers, body weights, Targets 
 src/Ai/                  the Claude client (interface, SDK implementation, CallLog to ai_calls)
 src/Programs/            candidates, rules, prompt, validator, schedule, weeks, the Generator
 src/Workouts/            logging: set kinds and checks, bests, Sync (changes from the phone), gym data
+src/Food/                the food log: foods and their checks, FoodChanges (food through Sync), the
+                         day and usuals, search by Claude, barcodes (cache, then Open Food Facts)
 src/Qa/                  the preview on dev: a demo account with a program under way (QaRoutes)
 src/Offline/             the service worker's template and the code that fills it in (served at /sw)
 public_html/             .htaccess and api/index.php, the only PHP the web server can reach

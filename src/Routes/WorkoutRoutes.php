@@ -16,7 +16,8 @@ use Yoked\Workouts\Sync;
  *
  *   GET  /api/gym                          the current week, with everything needed to train
  *                                          without a signal
- *   POST /api/sync                         { changes: [...] }: apply changes queued on the phone,
+ *   POST /api/sync                         { changes: [...] }: apply changes queued on the phone
+ *                                          (workouts and sets; food: Yoked\Food\FoodChanges),
  *                                          oldest first; { results: [{ id, status, error? }] }
  *   GET  /api/workouts/{id}                { workout }: one of your workouts, by the phone's id
  *   GET  /api/exercises/{slug}/history     your recent sets of one exercise
@@ -36,7 +37,7 @@ final class WorkoutRoutes
         $router->post('sync', static function (Context $ctx) use ($app): Response {
             $userId = (int) $app->auth->require($ctx)['id'];
             if (!$app->rateLimit->hit("sync:user:{$userId}", self::SYNC_LIMIT, 3600)) {
-                throw HttpError::tooManyRequests('Saving has paused for a while. Your sets are safe on this phone and will be sent later.');
+                throw HttpError::tooManyRequests('Saving has paused for a while. Your changes are safe on this phone and will be sent later.');
             }
             // Changes kept on a phone belong to the account that made them. If someone else is
             // signed in now, they wait on the phone for a sign-in to that account.

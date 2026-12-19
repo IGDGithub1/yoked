@@ -11,11 +11,14 @@ use Exception;
 use PDOException;
 use Yoked\Clock;
 use Yoked\Db\Db;
+use Yoked\Food\FoodChanges;
+use Yoked\LocalDate;
 use Yoked\Programs\WeekScheme;
 
 /**
  * Applies the changes a phone has queued: start a workout, log or change a set, remove a set,
- * finish a workout. The phone keeps each change until the server says it is saved, so a change
+ * finish a workout; and for food (applied by FoodChanges), add or change a food, remove one, star
+ * or unstar a favourite, record a weight. The phone keeps each change until the server says it is saved, so a change
  * may arrive more than once, late, or after a newer one from another phone:
  *
  * - The phone makes every id (a UUID). A change for an id the server already has is applied
@@ -37,11 +40,12 @@ final class Sync
 
     private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
     private const string TIME = '/^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/';
-    private const string NOT_YOURS = 'That was not saved: it belongs to another account.';
+    public const string NOT_YOURS = 'That was not saved: it belongs to another account.';
 
     public function __construct(
         private readonly Db $db,
         private readonly Clock $clock,
+        private readonly FoodChanges $food,
     ) {
     }
 
@@ -77,11 +81,15 @@ final class Sync
             return 'A change needs the time it was made.';
         }
         return match ($change['type'] ?? null) {
-            'start'  => $this->start($userId, $id, $at, $change),
-            'set'    => $this->set($userId, $id, $at, $change),
-            'remove' => $this->remove($userId, $id, $at),
-            'finish' => $this->finish($userId, $id, $at, $change),
-            default  => 'That kind of change is not known.',
+            'start'       => $this->start($userId, $id, $at, $change),
+            'set'         => $this->set($userId, $id, $at, $change),
+            'remove'      => $this->remove($userId, $id, $at),
+            'finish'      => $this->finish($userId, $id, $at, $change),
+            'food'        => $this->food->entry($userId, $id, $at, $change),
+            'food_remove' => $this->food->remove($userId, $id, $at),
+            'favourite'   => $this->food->favourite($userId, $at, $change),
+            'weight'      => $this->food->weight($userId, $at, $change),
+            default       => 'That kind of change is not known.',
         };
     }
 
@@ -94,7 +102,7 @@ final class Sync
         }
         $sessionId = $change['session_id'] ?? null;
         $week = $change['week'] ?? null;
-        $date = self::date($change['date'] ?? null);
+        $date = LocalDate::parse($change['date'] ?? null);
         if (!is_int($sessionId) || !is_int($week) || $week < 1 || $week > self::WEEKS || $date === null) {
             return 'A workout needs its session, its week (1 to ' . self::WEEKS . ') and the date.';
         }
@@ -293,13 +301,5 @@ final class Sync
         $time = $time->setTimezone(new DateTimeZone('UTC'));
         $now = $this->clock->now();
         return ($time > $now ? $now : $time)->format('Y-m-d H:i:s.v');
-    }
-
-    private static function date(mixed $value): ?string
-    {
-        if (!is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) !== 1) {
-            return null;
-        }
-        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 }

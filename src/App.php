@@ -12,6 +12,12 @@ use Yoked\Auth\Auth;
 use Yoked\Auth\Users;
 use Yoked\Db\Db;
 use Yoked\Db\Migrator;
+use Yoked\Food\Barcodes;
+use Yoked\Food\FoodChanges;
+use Yoked\Food\FoodFacts;
+use Yoked\Food\FoodLog;
+use Yoked\Food\FoodSearch;
+use Yoked\Food\OpenFoodFacts;
 use Yoked\Http\Context;
 use Yoked\Http\HttpError;
 use Yoked\Http\Request;
@@ -26,6 +32,7 @@ use Yoked\Programs\Programs;
 use Yoked\Quiz\Quiz;
 use Yoked\Routes\AccountRoutes;
 use Yoked\Routes\ExerciseRoutes;
+use Yoked\Routes\FoodRoutes;
 use Yoked\Routes\HealthRoutes;
 use Yoked\Routes\OfflineRoutes;
 use Yoked\Routes\ProfileRoutes;
@@ -58,11 +65,14 @@ final class App
     public readonly Programs $programs;
     public readonly Workouts $workouts;
     public readonly Sync $sync;
+    public readonly FoodLog $foodLog;
     private readonly Router $router;
 
     /**
-     * @param Claude|null $claude the Claude client; built from config.php when first needed.
-     *                            Tests pass a fake.
+     * @param Claude|null    $claude    the Claude client; built from config.php when first needed.
+     *                                  Tests pass a fake.
+     * @param FoodFacts|null $foodFacts packaged foods by barcode; Open Food Facts unless a test
+     *                                  passes a fake
      */
     public function __construct(
         public readonly Config $config,
@@ -70,6 +80,7 @@ final class App
         public readonly string $root,
         public readonly Clock $clock = new Clock(),
         private ?Claude $claude = null,
+        private ?FoodFacts $foodFacts = null,
     ) {
         $this->users      = new Users($db);
         $this->auth       = new Auth($db, $this->users, $clock, $config->bool('session.secure', true));
@@ -80,7 +91,8 @@ final class App
         $this->candidates = new Candidates($db);
         $this->programs   = new Programs($db, $clock);
         $this->workouts   = new Workouts($db, $clock, $this->programs);
-        $this->sync       = new Sync($db, $clock);
+        $this->sync       = new Sync($db, $clock, new FoodChanges($db, $clock, $this->bodyWeights));
+        $this->foodLog    = new FoodLog($db);
 
         $this->router = new Router();
         HealthRoutes::register($this->router, $this);
@@ -91,6 +103,7 @@ final class App
         ProgramRoutes::register($this->router, $this);
         WorkoutRoutes::register($this->router, $this);
         ExerciseRoutes::register($this->router, $this);
+        FoodRoutes::register($this->router, $this);
         QaRoutes::register($this->router, $this);
         OfflineRoutes::register($this->router, $this);
     }
@@ -105,6 +118,22 @@ final class App
             $this->config->string('anthropic.api_key'),
             $this->config->string('anthropic.model', AnthropicClaude::DEFAULT_MODEL),
         );
+    }
+
+    public function foodSearch(): FoodSearch
+    {
+        return new FoodSearch(new CallLog($this->db), $this->claude());
+    }
+
+    /**
+     * Barcodes, looked up in Open Food Facts with the User-Agent config.php gives
+     * (`food.user_agent`): Open Food Facts asks apps to say who they are.
+     */
+    public function barcodes(): Barcodes
+    {
+        $userAgent = $this->config->string('food.user_agent');
+        $this->foodFacts ??= new OpenFoodFacts($userAgent === '' ? OpenFoodFacts::USER_AGENT : $userAgent);
+        return new Barcodes($this->db, $this->clock, $this->foodFacts);
     }
 
     public function generator(): Generator

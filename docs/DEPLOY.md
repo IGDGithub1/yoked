@@ -109,8 +109,10 @@ migrations or the exercise seed.
    no keys. (`ssh-keyscan -p 18765 <ssh host>` works on Mac, Linux and in Git Bash.)
 8. **config.php.** Start from `config.example.php` in this repo. Fill in the database name, user
    and password. Keep `'env' => 'dev'`. The Anthropic API key can stay empty until the app
-   needs it. Then put the file in the site folder: the one that *contains* `public_html`, never
-   inside it. Either:
+   needs it (writing programs, searching foods). `food.user_agent` is what the server calls
+   itself when it looks up a barcode in Open Food Facts, which asks for an app name and a way to
+   reach you; left out, a plain one is sent. Then put the file in the site folder: the one that
+   *contains* `public_html`, never inside it. Either:
    - *Site → File Manager*: open the site folder, upload `config.php`, then right-click it →
      *Change Permissions* → `600`; or
    - over SSH:

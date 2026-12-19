@@ -177,6 +177,7 @@ On the branch, December 2026. Where the code differs from the plan above:
   calories gave the same deficit to someone of 60 kg and someone of 120 kg; a share of body
   weight is how fast someone actually loses or gains, and it lets the pace question say what it
   means in their own numbers ("Losing about 1 lb a week"). The worked example above uses it.
+  The owner kept it (December 19, 2026).
 - **No `PUT /api/profile/targets`.** Own numbers are the answer to the macros question, saved
   with `PUT /api/profile` like any other answer; "Work them out again" is choosing a worked-out
   style there. The You tab's **Change targets** opens that question.

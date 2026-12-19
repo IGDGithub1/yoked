@@ -59,8 +59,7 @@ final class ProfileRoutes
     {
         $questions = $app->profile->questions();
         $missing = Profile::missing($answers, $questions);
-        $days = $app->quiz->answers($userId)['days_per_week'] ?? 0;
-        $targets = $missing === [] ? Targets::from($answers, $app->profile->year(), is_int($days) ? $days : 0) : null;
+        $targets = $missing === [] ? self::targetsFrom($app, $userId, $answers) : null;
         return [
             'version'   => ProfileQuestions::VERSION,
             'questions' => array_map(static fn(Question $q): array => $q->toArray(), $questions),
@@ -71,5 +70,19 @@ final class ProfileRoutes
             'complete'  => $missing === [],
             'targets'   => $targets?->toArray(),
         ];
+    }
+
+    /** Someone's targets, or null until their profile is done. */
+    public static function targets(App $app, int $userId): ?Targets
+    {
+        $answers = $app->profile->answers($userId);
+        return Profile::missing($answers, $app->profile->questions()) === [] ? self::targetsFrom($app, $userId, $answers) : null;
+    }
+
+    /** @param array<string, mixed> $answers */
+    private static function targetsFrom(App $app, int $userId, array $answers): ?Targets
+    {
+        $days = $app->quiz->answers($userId)['days_per_week'] ?? 0;
+        return Targets::from($answers, $app->profile->year(), is_int($days) ? $days : 0);
     }
 }

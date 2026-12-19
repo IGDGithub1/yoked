@@ -23,9 +23,15 @@ return [
     ],
 
     'anthropic' => [
-        // Needed only for writing programs. A separate key per site keeps dev and production
-        // spend apart.
+        // Needed for writing programs and for searching foods. A separate key per site keeps dev
+        // and production spend apart.
         'api_key' => '',
         'model'   => 'claude-opus-5-5',
+    ],
+
+    'food' => [
+        // Open Food Facts (barcodes) asks apps to identify themselves: a name, a version and a
+        // way to reach you, such as 'Yoked/1.0 (you@example.com)'. Left out, a plain one is sent.
+        // 'user_agent' => '',
     ],
 ];
