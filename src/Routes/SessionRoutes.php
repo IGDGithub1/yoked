@@ -69,6 +69,8 @@ final class SessionRoutes
         return Response::json([
             'user' => $app->auth->user($ctx),
             'csrf' => Csrf::token($ctx->session),
+            // The preview card, on dev only (null elsewhere).
+            'qa'   => QaRoutes::state($app, $ctx),
         ]);
     }
 }

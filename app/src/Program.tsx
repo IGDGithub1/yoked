@@ -38,6 +38,7 @@ import { YourSets } from './gym/History';
 import { load as loadGym, start as startWorkout, dayWorkout, useGym } from './gym/store';
 import { programDay, Today } from './gym/Today';
 import { WorkoutRoute } from './gym/Workout';
+import { QaPreview } from './QaPreview';
 
 /**
  * Everything about the program once the quiz is done: making it, the draft, and the week,
@@ -272,6 +273,7 @@ function Home({
           </p>
         </section>
       )}
+      {program !== null && program.status !== 'generating' && <QaPreview email={user.email} />}
     </main>
   );
 }

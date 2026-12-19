@@ -451,3 +451,27 @@ phone.
 - **`POST /api/programs/{id}/repeat`** takes `week` ("this" or "next") and answers 201 with the
   new program; 400 before the four weeks are over or for a program that is not active, and 404
   for someone else's.
+
+### The preview on dev
+
+Asked for by the owner, whose program started after batch 2 reached dev. It exists on dev only;
+in production and in tests its routes answer 404 and the session says `qa: null`.
+
+- **A card at the bottom of the home screen** ("Preview gym mode", dashed) opens a demo account
+  with a copy of the person's program, already under way: **Week 2** (week 1 logged, the
+  default), **Week 1** (nothing logged), or **Four weeks done** (every week logged, with Run it
+  again). **Back to my account** returns; **Start the preview over** replaces everything in it.
+- **The demo account** is the person's email with "+demo" (`sam+demo@example.com`), with their
+  password, units, time zone and quiz answers, and "(demo)" after their name. It can be signed in
+  to on another phone; there the way back is to sign out.
+- **The sets for past weeks are made up** by `src/Qa/Demo.php`: plausible numbers for each kind
+  of exercise that rise a step a week, logged through `Sync` like the phone's, so "last time" and
+  "best yet" have something to show.
+- **On a rest day,** the copy's days move round the week by the same number of days so that its
+  first training day falls today, and the Today card has a session to show. The order of the
+  days and the gaps between them are kept.
+- **It is always a copy of the owner's program,** even when started over from inside the demo.
+  Making the copy uses `Programs::copy()`, which Run it again uses too.
+- `POST /api/qa/demo` takes `stage` (`week1`, `week2`, `finished`); `POST /api/qa/leave` goes
+  back. Both answer `{user, csrf, qa}`. The routes are in `src/Routes/QaRoutes.php`, the card in
+  `app/src/QaPreview.tsx`.

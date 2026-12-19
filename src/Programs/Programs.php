@@ -252,7 +252,20 @@ final class Programs
      */
     public function repeat(int $programId, string $startDate): int
     {
-        return $this->db->tx(function () use ($programId, $startDate): int {
+        $old = $this->db->one('SELECT user_id FROM programs WHERE id = ?', [$programId]);
+        if ($old === null) {
+            throw new \LogicException("No program {$programId}.");
+        }
+        return $this->copy($programId, (int) $old['user_id'], $startDate);
+    }
+
+    /**
+     * Copy a program to $userId, with new session and slot ids, and start it on $startDate. Any
+     * program of theirs that was active is archived. Returns the copy's id.
+     */
+    public function copy(int $programId, int $userId, string $startDate): int
+    {
+        return $this->db->tx(function () use ($programId, $userId, $startDate): int {
             $old = $this->db->one('SELECT * FROM programs WHERE id = ? FOR UPDATE', [$programId]);
             if ($old === null) {
                 throw new \LogicException("No program {$programId}.");
@@ -261,7 +274,7 @@ final class Programs
             $id = $this->db->insert(
                 "INSERT INTO programs (user_id, status, answers, quiz_version, prompt_version, rationale, created_at, finished_at, updated_at)
                  VALUES (?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
-                [(int) $old['user_id'], (string) $old['answers'], (int) $old['quiz_version'], (string) $old['prompt_version'],
+                [$userId, (string) $old['answers'], (int) $old['quiz_version'], (string) $old['prompt_version'],
                     $old['rationale'], $now, $now, $now],
             );
             $sessions = $this->db->all('SELECT * FROM program_sessions WHERE program_id = ? ORDER BY position', [$programId]);

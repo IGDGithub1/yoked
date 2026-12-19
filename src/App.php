@@ -26,6 +26,7 @@ use Yoked\Routes\AccountRoutes;
 use Yoked\Routes\ExerciseRoutes;
 use Yoked\Routes\HealthRoutes;
 use Yoked\Routes\ProgramRoutes;
+use Yoked\Routes\QaRoutes;
 use Yoked\Routes\QuizRoutes;
 use Yoked\Routes\SessionRoutes;
 use Yoked\Routes\WorkoutRoutes;
@@ -81,6 +82,7 @@ final class App
         ProgramRoutes::register($this->router, $this);
         WorkoutRoutes::register($this->router, $this);
         ExerciseRoutes::register($this->router, $this);
+        QaRoutes::register($this->router, $this);
     }
 
     /**

@@ -19,7 +19,12 @@ export type User = {
 export type SessionState = {
   user: User | null;
   csrf: string;
+  /** The preview, on dev only: null (or absent) elsewhere. */
+  qa?: Qa | null;
 };
+
+export type Qa = { demo: boolean; can_leave: boolean };
+export type DemoStage = 'week1' | 'week2' | 'finished';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -97,6 +102,16 @@ export function signIn(email: string, password: string, remember: boolean): Prom
 
 export function signOut(): Promise<SessionState> {
   return send<SessionState>('DELETE', 'session');
+}
+
+/** Dev only: make or reset the demo account at a stage, and switch to it. */
+export function openDemo(stage: DemoStage): Promise<SessionState> {
+  return send<SessionState>('POST', 'qa/demo', { stage });
+}
+
+/** Dev only: back to the account the demo was opened from. */
+export function leaveDemo(): Promise<SessionState> {
+  return send<SessionState>('POST', 'qa/leave');
 }
 
 export function updateAccount(changes: { timezone: string }): Promise<{ user: User }> {
