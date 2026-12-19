@@ -559,7 +559,9 @@ after that review, December 2026; where it differs from the batch 2 notes above,
   effort for each set.
 - **Plain words:** "Stop 2 reps short" and "All out" replace "in the tank" and "in reserve",
   on every screen and in the week notes (`WeekScheme`). The question after a set is "Reps you
-  had left".
+  had left". Week 1's note leaves the reps to week 1's tip and the effort below it, which
+  already say them: "Get the form right first." for beginners, "Settle into each exercise
+  before the weeks build." for the rest.
 
 **Quieter screens**
 

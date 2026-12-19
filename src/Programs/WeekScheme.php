@@ -28,7 +28,7 @@ final class WeekScheme
     {
         if ($experience === Experience::Beginner) {
             return [
-                new Week(1, 'Learn the movements', 'Pick weights you could lift for 3 more reps. Get the form right first.', 3, false,
+                new Week(1, 'Learn the movements', 'Get the form right first.', 3, false,
                     3, 'Shorter than written, at a pace where you can still talk.'),
                 new Week(2, 'Build', 'Add a little weight or a rep where last week felt easy. Stop 2 reps short.', 2, false,
                     2, self::MORE),
@@ -39,7 +39,7 @@ final class WeekScheme
             ];
         }
         return [
-            new Week(1, 'Calibrate', 'Find your working weights: stop each set 3 reps short.', 3, false,
+            new Week(1, 'Calibrate', 'Settle into each exercise before the weeks build.', 3, false,
                 2, 'A little shorter than written. Find a pace you can hold.'),
             new Week(2, 'Build', 'Add weight or reps from last week. Stop 2 reps short.', 2, false,
                 1, self::MORE),
