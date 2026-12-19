@@ -36,11 +36,11 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   the targets. Food tracking (`docs/specs/food-tracking.md`, approved) is under way: batch 1, the
   server (foods, favourites and weights through `POST /api/sync`, the day, usuals, search by
   Claude, barcodes through Open Food Facts), and batch 2, the screens (the day with its rings,
-  the add panel with usuals, scan, search and by hand, amounts, stars, weight), are on dev.
-  Batch 3 (a barcode reader loaded for the iPhone, the food tests with no signal) is on the
-  branch. The owner is adding `food.user_agent` to `config.php` on dev before testing food (and
-  later production); see the food spec, "Before testing". What the owner finds while training is
-  fixed first.
+  the add panel with usuals, scan, search and by hand, amounts, stars, weight), are on dev, and
+  so is batch 3 (a barcode reader loaded for the iPhone, the food tests with no signal). The
+  owner has added `food.user_agent` to `config.php` on dev; production needs it before food goes
+  live (the food spec, "Before testing"). Next: the owner tests food on dev, on both phones. What
+  the owner finds while training is fixed first.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.

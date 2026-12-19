@@ -1,7 +1,7 @@
 # Food tracking
 
-**Status: approved; batches 1 (the server) and 2 (the screens) on dev, batch 3 (no signal and both
-phones) built.** Written December 2026; the owner answered the questions on December 19, 2026
+**Status: approved; batches 1 (the server), 2 (the screens) and 3 (no signal and both phones)
+on dev.** Written December 2026; the owner answered the questions on December 19, 2026
 (under "Decisions" at the end). It is built once the profile (`docs/specs/profile.md`) is done,
 since its targets come from there. The owner asked for it while step 2's checkpoint runs: "I'd like
 to be able to start nutrition tracking in this first version. Meal prep and shopping lists can wait
@@ -199,7 +199,7 @@ not wait for step 2's checkpoint.
 
 The owner does this on each site before testing food there (noted December 19, 2026):
 
-- [ ] **dev:** add `food.user_agent` to `config.php` (in the site folder, above `public_html`),
+- [x] **dev:** add `food.user_agent` to `config.php` (in the site folder, above `public_html`),
   inside a `'food' => [ ... ]` section, as `config.example.php` shows: an app name, a version
   and a way to reach the owner, such as `'Yoked/1.0 (an email address)'`. Open Food Facts asks
   apps that look up barcodes to say who they are. Without it a plain name is sent and scanning
@@ -211,7 +211,7 @@ The owner does this on each site before testing food there (noted December 19, 2
 
 ### Batch 3: no signal and both phones
 
-On the branch, December 2026. Batches 1 and 2 went onto dev on December 19.
+On dev, December 19, 2026, the same day as batches 1 and 2.
 
 - **Scanning on the iPhone.** Safari has no barcode reader built in, so the app brings one:
   ZXing compiled to WebAssembly (`zxing-wasm`, MIT; ZXing-C++ itself is Apache 2.0), behind the
