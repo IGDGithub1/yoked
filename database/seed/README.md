@@ -28,7 +28,7 @@ fields, unknown values, duplicate names or aliases) and changes nothing if any r
 | `secondary_muscles` | string[] | Up to eight. Never repeats the primary muscle. |
 | `aliases` | string[] | Other names that find this exercise, 96 in all. Unique across the library, ignoring case, and never another exercise's name. |
 | `programmable` | boolean | Whether Claude may choose this exercise when it writes a program. 178 are: 147 strength, 20 core, 11 cardio. Only strength, core and cardio exercises can be. |
-| `cues` | string[] | Short coaching points for the gym screen. Empty for now; they will be written in one batch for the programmable exercises. |
+| `cues` | string[] | Form cues for the exercise screen: two or three for each programmable exercise, none for the rest so far. See "Form cues" below. |
 | `source` | object or null | The dataset row this exercise came from. Null for 48 exercises written for this app. |
 
 **Equipment tokens:** `barbell` 150, `dumbbell` 128, `cable_tower` 81, `kettlebell` 37,
@@ -111,6 +111,25 @@ Unless the person refuses exercises, no group gains or loses a lower limit in an
 setup: with no equipment at all there is still an exercise that is primary glutes
 (`single-leg-glute-bridge`, `glute-kickback`) and one that is primary hamstrings
 (`natural-glute-ham-raise`).
+
+## Form cues (December 2026)
+
+Each of the 178 programmable exercises has form cues: 173 have three and 5 have two (a wall sit,
+and the bikes, elliptical and walking). They were written offline by Claude, in six batches that
+followed one style guide, with no API calls:
+
+- One sentence each, an instruction in plain words, ending in a full stop. Writers kept them to
+  70 characters; code allows 80.
+- In order: the set-up, the key point, then the most common fault, put as what to do.
+- Nothing about load, reps or tempo targets; the program sets those. No "make sure" or "try to".
+- British spelling, like the rest of the app.
+- Written for the equipment the row lists, and taken from its instructions where they are sound.
+  Where the instructions are dated or wrong (knees never past the toes, very wide hands on a
+  push-up), the cues leave the point out rather than repeat it.
+
+`SeedFile` checks them on every seed: a programmable exercise has two or three, any exercise has
+at most three, and each is one line ending in a full stop, at most 80 characters, and not there
+twice. To change a cue, edit it here.
 
 ## Provenance of the original file
 

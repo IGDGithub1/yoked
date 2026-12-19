@@ -19,6 +19,8 @@ final class SeedFile
     public const int MAX_SLUG = 80;
     public const int MAX_NAME = 120;
     public const int MAX_TEXT = 1000;
+    /** A form cue is read at a glance between sets. */
+    public const int MAX_CUE = 80;
 
     private const array FIELDS = [
         'slug', 'name', 'category', 'pattern', 'level', 'load_type', 'equipment',
@@ -174,7 +176,7 @@ final class SeedFile
             $problems[] = "a {$category->value} exercise cannot be programmable";
         }
 
-        $cues = self::texts($row['cues'], 'cues', self::MAX_TEXT, $problems);
+        $cues = self::cues($row['cues'], $programmable, $problems);
         [$dataset, $sourceId, $instructions] = self::source($row['source'], $problems);
 
         if ($problems !== [] || $category === null || $pattern === null || $loadType === null) {
@@ -235,6 +237,35 @@ final class SeedFile
             $problems[] = "{$field} is longer than {$max} characters";
         }
         return $value;
+    }
+
+    /**
+     * Form cues for the exercise screen: up to three, each one short sentence ending in a full
+     * stop, none twice. An exercise programs can use has two or three.
+     *
+     * @param list<string> $problems
+     * @return list<string>
+     */
+    private static function cues(mixed $value, bool $programmable, array &$problems): array
+    {
+        $cues = self::texts($value, 'cues', self::MAX_CUE, $problems);
+        $count = count($cues);
+        if ($programmable && ($count < 2 || $count > 3)) {
+            $problems[] = "a programmable exercise has 2 or 3 cues; there are {$count}";
+        } elseif ($count > 3) {
+            $problems[] = "cues holds at most 3; there are {$count}";
+        }
+        $seen = [];
+        foreach ($cues as $cue) {
+            if ($cue !== '' && (!str_ends_with($cue, '.') || str_contains($cue, "\n"))) {
+                $problems[] = "the cue \"{$cue}\" must be one line ending in a full stop";
+            }
+            if (isset($seen[self::fold($cue)])) {
+                $problems[] = "the cue \"{$cue}\" is there twice";
+            }
+            $seen[self::fold($cue)] = true;
+        }
+        return $cues;
     }
 
     /**

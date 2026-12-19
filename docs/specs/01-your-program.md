@@ -254,9 +254,11 @@ and runs on every deploy after migrations.
    every kind of setup has enough choices. The rest stay in the library for search, logging an
    extra exercise and swaps. A smaller, familiar list makes better programs and a smaller prompt.
    The owner is reviewing the list.
-3. **Cues** (still to do). Each programmable exercise gets two or three short form cues, written
-   once by Claude in a single batch run, reviewed by a person, and stored in the seed file. The
-   library's longer step-by-step instructions are shown under them where they exist.
+3. **Cues.** Each programmable exercise has two or three short form cues, stored in the seed
+   file: the set-up, the key point, then the common fault put positively. They were written
+   offline by Claude, with no API calls, in six batches that followed one style guide. Code
+   checks them (`SeedFile`), and the owner reviews them. The library's longer step-by-step
+   instructions are shown under them where they exist.
 
 **Licensing** (checked December 2026):
 - *free-exercise-db* exercise data, instructions included, is public domain (the Unlicense), so

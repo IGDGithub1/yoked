@@ -82,7 +82,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hook your feet under the pads and hold the top handles.",
+      "Curl your chest and knees towards each other.",
+      "Move slowly and keep your arms relaxed on the pads."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Ab_Crunch_Machine",
@@ -120,7 +124,11 @@
       "Ab Roller"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Kneel with the wheel under your shoulders.",
+      "Squeeze your glutes and brace your abs before you roll.",
+      "Roll forward only as far as you can keep your back flat."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Ab_Roller",
@@ -321,7 +329,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Press your lower back into the floor, shoulders lifted.",
+      "Twist each elbow towards the opposite knee as you pedal.",
+      "Rest your hands lightly by your head and move slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Air_Bike",
@@ -904,7 +916,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit tall with the dumbbells at chest height, palms facing you.",
+      "Turn your palms forward as you press the dumbbells overhead.",
+      "Reverse the turn on the way down and keep your back on the pad."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Arnold_Dumbbell_Press",
@@ -974,7 +990,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Kneel on the pad with your hands just wider than your shoulders.",
+      "Pull your elbows down to your sides to bring your chest up.",
+      "Lower slowly until your arms are straight before the next rep."
+    ],
     "source": null
   },
   {
@@ -998,7 +1018,11 @@
       "Hyperextensions (Back Extensions)"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the pad just below your hips so you can bend freely.",
+      "Lower with a flat back until you feel a hamstring stretch.",
+      "Rise slowly and stop when your body forms a straight line."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Hyperextensions_Back_Extensions",
@@ -1082,7 +1106,11 @@
       "Squat"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Brace your core before you unrack the bar.",
+      "Sit down between your heels, knees over toes.",
+      "Drive the floor away to stand up tall."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Squat",
@@ -1279,7 +1307,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie on your back with your ankles resting on the ball.",
+      "Lift your hips, then roll the ball in by bending your knees.",
+      "Keep your hips high as the ball rolls in and out."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Ball_Leg_Curl",
@@ -1318,7 +1350,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Loop the band round the bar and rest one bent knee in it.",
+      "Pull your elbows to your sides until your chin is over the bar.",
+      "Keep your body still and lower yourself with control."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Band_Assisted_Pull-Up",
@@ -1354,7 +1390,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand on the band with feet hip-width apart.",
+      "Pin your elbows to your sides as you curl up.",
+      "Resist the band as you lower to straight arms."
+    ],
     "source": null
   },
   {
@@ -1393,7 +1433,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand on the band and loop it behind your neck and shoulders.",
+      "Hinge by pushing your hips back, then drive them forward to stand.",
+      "Keep your back flat and stop when you feel your hamstrings stretch."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Band_Good_Morning",
@@ -1501,7 +1545,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the band at shoulder height, arms straight out in front.",
+      "Spread your hands wide until the band touches your chest.",
+      "Keep your shoulders down and let the band back in slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Band_Pull_Apart",
@@ -1535,7 +1583,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Anchor the band high and stand close, elbows at your sides.",
+      "Push your hands down until your arms are straight.",
+      "Keep your elbows still and control the band back up."
+    ],
     "source": null
   },
   {
@@ -1557,7 +1609,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start with your arms straight and the band already taut.",
+      "Pull your elbows back and squeeze your shoulder blades together.",
+      "Keep your torso still and return your arms slowly."
+    ],
     "source": null
   },
   {
@@ -1709,7 +1765,11 @@
       "Flat Bench Press"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Squeeze your shoulder blades together and plant your feet.",
+      "Lower the bar slowly to your middle chest, then press it up.",
+      "Tuck your elbows slightly rather than flaring them out wide."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Bench_Press_-_Medium_Grip",
@@ -1746,7 +1806,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the bar shoulder-width, palms facing forward.",
+      "Curl the bar up with your elbows pinned to your sides.",
+      "Stand tall and keep your torso still throughout."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Curl",
@@ -1859,7 +1923,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Roll the padded bar over your hips and lie back, knees bent.",
+      "Drive through your heels and squeeze your glutes at the top.",
+      "Finish with a straight line from your shoulders to your knees."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Glute_Bridge",
@@ -1975,7 +2043,11 @@
       "Hip Thrust"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set your shoulder blades on the bench edge, bar over your hips.",
+      "Push through your heels and squeeze your glutes to lift the bar.",
+      "Keep your chin tucked and ribs down at the top."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Hip_Thrust",
@@ -2013,7 +2085,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set your shoulder blades back and down into the bench.",
+      "Lower the bar slowly to your upper chest, below your collarbones.",
+      "Keep your feet planted and your hips on the bench as you press."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Incline_Bench_Press_-_Medium_Grip",
@@ -2088,7 +2164,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Rest the bar across your upper back, feet hip-width apart.",
+      "Step forward and drop your back knee towards the floor.",
+      "Keep your torso upright and push back through your front heel."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Lunge",
@@ -2207,7 +2287,11 @@
       "Bent Over Row"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hinge with a flat back until your torso is nearly horizontal.",
+      "Pull the bar to your lower ribs, elbows close to your body.",
+      "Hold your torso still and lower the bar slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Bent_Over_Barbell_Row",
@@ -2315,7 +2399,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the bar with hands just wider than shoulder width.",
+      "Lift your shoulders straight up towards your ears.",
+      "Keep your arms straight, pause at the top, then lower slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Shrug",
@@ -2648,7 +2736,11 @@
       "Battling Ropes"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand with knees bent, hips back and a rope end in each hand.",
+      "Raise each arm to shoulder height in turn, as fast as you can.",
+      "Keep your chest up and let the waves reach the anchor."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Battling_Ropes",
@@ -2719,7 +2811,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Grip the bench edge behind you, hands shoulder-width apart.",
+      "Lower until your elbows bend to about 90 degrees, then press up.",
+      "Keep your back close to the bench and elbows pointing back."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Bench_Dips",
@@ -3177,7 +3273,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hinge with a flat back, dumbbells hanging below your shoulders.",
+      "Row the dumbbells to your sides and squeeze your shoulder blades.",
+      "Keep your torso still and lower the weights slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Bent_Over_Two-Dumbbell_Row",
@@ -3647,7 +3747,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Kneel on all fours, hands under shoulders, knees under hips.",
+      "Reach one arm forward and the opposite leg straight back.",
+      "Keep your hips level and your back flat as you reach."
+    ],
     "source": null
   },
   {
@@ -3774,7 +3878,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Rest the top of your back foot on a bench, front foot well ahead.",
+      "Drop straight down until your back knee nearly touches the floor.",
+      "Push up through your front foot, knee in line with your toes."
+    ],
     "source": null
   },
   {
@@ -3828,7 +3936,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall, then take a long step straight back.",
+      "Lower your back knee straight down, keeping your chest up.",
+      "Drive through your front heel to return to standing."
+    ],
     "source": null
   },
   {
@@ -3848,7 +3960,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Take a long split stance with your back heel off the floor.",
+      "Drop straight down, keeping your torso upright.",
+      "Keep your front knee in line with your toes, each side."
+    ],
     "source": null
   },
   {
@@ -3868,7 +3984,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand with feet shoulder-width apart, toes turned out slightly.",
+      "Sit your hips back and down, keeping your chest up.",
+      "Push your knees out over your toes as you go down."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Bodyweight_Squat",
@@ -3903,7 +4023,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start tall with your hands on your hips.",
+      "Step forward and lower until your back knee nearly touches.",
+      "Keep your front knee over your foot and your chest up."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Bodyweight_Walking_Lunge",
@@ -4116,7 +4240,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Squeeze your shoulder blades together under the bar.",
+      "Push your hips back and sit down onto the box with control.",
+      "Pause on the box, then drive up through your heels."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Box_Squat",
@@ -4377,7 +4505,11 @@
       "Split Squat"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Rest your back foot on the bench, a dumbbell in each hand.",
+      "Lower straight down until your back knee nearly touches the floor.",
+      "Drive up through your front heel, knee in line with your toes."
+    ],
     "source": null
   },
   {
@@ -4399,7 +4531,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Squat down and place your hands flat on the floor.",
+      "Jump your feet back to a straight plank, hips level.",
+      "Bring your feet in, then jump up and land softly."
+    ],
     "source": null
   },
   {
@@ -4451,7 +4587,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so your upper arms are parallel to the floor.",
+      "Squeeze the handles together in front of your chest.",
+      "Keep your back on the pad and return slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Butterfly",
@@ -4523,7 +4663,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Kneel under a high pulley and hold the rope beside your face.",
+      "Curl your ribs down so your elbows travel to mid-thigh.",
+      "Keep your hips still and your hands fixed by your face."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Cable_Crunch",
@@ -4561,7 +4705,11 @@
       "Standing Biceps Cable Curl"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Face the low pulley and stand tall, elbows at your sides.",
+      "Curl the bar to your shoulders, moving only your forearms.",
+      "Lower slowly, stopping before the weight stack touches down."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Standing_Biceps_Cable_Curl",
@@ -4638,7 +4786,11 @@
       "Cable Crossover"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the pulleys high and step forward with a slight lean.",
+      "Bring the handles together in front of you in a wide arc.",
+      "Keep your elbows slightly bent and move only at the shoulders."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Cable_Crossover",
@@ -4673,7 +4825,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Grip the rope with palms facing in, elbows at your sides.",
+      "Curl the rope up, keeping your upper arms still.",
+      "Stand tall and lower the rope slowly to straight arms."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Cable_Hammer_Curls_-_Rope_Attachment",
@@ -4921,7 +5077,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand side-on to a low pulley, handle in your far hand.",
+      "Lead with your elbow and raise your arm to shoulder height.",
+      "Keep your body still and lower the handle slowly."
+    ],
     "source": null
   },
   {
@@ -5050,7 +5210,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the pulleys above your head and cross the cables.",
+      "Sweep your arms out and back, keeping them almost straight.",
+      "Keep your shoulders down and let the handles return slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Cable_Rear_Delt_Fly",
@@ -5122,7 +5286,11 @@
       "Triceps Overhead Extension with Rope"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start with the rope overhead, elbows close to your head.",
+      "Lower the rope behind your head, keeping your upper arms still.",
+      "Brace your stomach and straighten your arms all the way."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Cable_Rope_Overhead_Triceps_Extension",
@@ -5385,7 +5553,11 @@
       "Woodchop"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand side-on to a high pulley, both hands on the handle.",
+      "Pull down and across to your front knee, turning your torso.",
+      "Keep your arms straight and pivot your back foot as you turn."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Standing_Cable_Wood_Chop",
@@ -5527,7 +5699,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Put the balls of your feet on the bottom edge, heels off.",
+      "Press the platform away by pointing your toes fully.",
+      "Keep your knees soft and still, moving only at the ankles."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Calf_Press_On_The_Leg_Press_Machine",
@@ -6278,7 +6454,11 @@
       "Machine Row"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so your chest rests on the pad and arms reach fully.",
+      "Drive your elbows back and squeeze your shoulder blades together.",
+      "Keep your shoulders down, away from your ears."
+    ],
     "source": null
   },
   {
@@ -6369,7 +6549,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Grip with palms facing you, hands just inside shoulder width.",
+      "Keep your elbows in and pull until your chin clears the bar.",
+      "Lower slowly to straight arms and keep your legs still."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Chin-Up",
@@ -6587,7 +6771,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Grip the bar shoulder-width apart, thumbs wrapped round it.",
+      "Lower to your middle chest with elbows tucked to your sides.",
+      "Keep your wrists straight and stacked over your elbows."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Close-Grip_Barbell_Bench_Press",
@@ -6776,7 +6964,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lock your thighs under the pad, hands closer than shoulder width.",
+      "Lean back slightly and pull the bar to your upper chest.",
+      "Keep your torso still and let the bar rise slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Close-Grip_Front_Lat_Pulldown",
@@ -6918,7 +7110,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Rest the back of your upper arm on your inner thigh.",
+      "Curl up and turn your little finger higher than your thumb.",
+      "Keep your torso still and lower to a straight arm."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Concentration_Curls",
@@ -6965,7 +7161,11 @@
       "Deadlift"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start with the bar over the middle of your feet.",
+      "Brace, then push the floor away with the bar close to your legs.",
+      "Keep your back flat and raise hips and shoulders together."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Barbell_Deadlift",
@@ -7094,7 +7294,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Anchor the band behind you and step out until it is taut.",
+      "Start with arms out in a T, then sweep them together in front.",
+      "Keep a slight bend in your elbows and return slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Cross_Over_-_With_Bands",
@@ -7267,7 +7471,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie with knees bent and hands lightly beside your head.",
+      "Press your lower back down and curl your shoulders off the floor.",
+      "Pause at the top, then lower slowly with your neck relaxed."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Crunches",
@@ -7421,7 +7629,11 @@
       "Flat Dumbbell Press"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Use your thighs to help lift the dumbbells into place.",
+      "Lower the dumbbells to the sides of your chest, then press up.",
+      "Keep your wrists stacked over your elbows the whole way."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Bench_Press",
@@ -7461,7 +7673,11 @@
       "Dumbbell Bicep Curl"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall, dumbbells at your sides, palms facing forward.",
+      "Curl to your shoulders with your elbows pinned in place.",
+      "Lower slowly to straight arms, keeping your body still."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Bicep_Curl",
@@ -7499,7 +7715,11 @@
       "Side Raise"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall, dumbbells at your sides, elbows slightly bent.",
+      "Lead with your elbows and raise the weights to shoulder height.",
+      "Keep your torso still and lower the weights slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Side_Lateral_Raise",
@@ -7539,7 +7759,11 @@
       "Dumbbell RDL"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the dumbbells in front of your thighs with soft knees.",
+      "Push your hips back and slide the weights down your legs.",
+      "Keep your back flat and stop when your hamstrings stretch."
+    ],
     "source": null
   },
   {
@@ -7566,7 +7790,11 @@
       "One-Arm Dumbbell Row"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Put one knee and hand on the bench with your back flat.",
+      "Row the dumbbell up to your side, elbow close to your body.",
+      "Keep your shoulders square to the floor as you pull."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "One-Arm_Dumbbell_Row",
@@ -7611,7 +7839,11 @@
       "Shoulder Press"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit tall against the back pad, dumbbells at shoulder height.",
+      "Press up and slightly in until the dumbbells meet overhead.",
+      "Lower slowly with your forearms vertical under the weights."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Shoulder_Press",
@@ -7645,7 +7877,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie with arms to the ceiling and knees bent over your hips.",
+      "Straighten one leg slowly until it hovers above the floor.",
+      "Keep your lower back pressed into the floor the whole time."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dead_Bug",
@@ -8057,7 +8293,11 @@
       "Push-Ups With Feet Elevated"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Rest your feet on a bench and your hands flat on the floor.",
+      "Lower your chest towards the floor with control, then press up.",
+      "Squeeze your glutes so your hips stay in line with your body."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Decline_Push-Up",
@@ -8705,7 +8945,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie on the floor, knees bent, dumbbells held straight above you.",
+      "Lower until your upper arms touch the floor softly, then pause.",
+      "Press the dumbbells up and together over your chest."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Floor_Press",
@@ -8739,7 +8983,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start with the dumbbells above your chest, palms facing in.",
+      "Open your arms in a wide arc until you feel a chest stretch.",
+      "Keep a slight, fixed bend in your elbows the whole way."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Flyes",
@@ -8780,7 +9028,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie chest down on an incline bench, arms hanging straight.",
+      "Draw your shoulder blades back, then row to your sides.",
+      "Keep your chest on the bench as you pull and lower."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Incline_Row",
@@ -8855,7 +9107,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall with a dumbbell hanging at each side.",
+      "Take a long step forward so your front shin stays upright.",
+      "Push through your front heel to step back to the start."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Lunges",
@@ -9326,7 +9582,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall with the dumbbells at your sides, palms facing in.",
+      "Lift your shoulders straight up towards your ears.",
+      "Keep your arms long and let only your shoulders move."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Shrug",
@@ -9399,7 +9659,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the dumbbells at your sides with your arms straight.",
+      "Bend your knees and hips together, keeping your chest up.",
+      "Keep your heels down and push through them to stand."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Squat",
@@ -9786,7 +10050,10 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall and hold the handles lightly.",
+      "Keep your feet flat on the pedals and push through your heels."
+    ],
     "source": null
   },
   {
@@ -10030,7 +10297,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Anchor the band at elbow height and hold it in your far hand.",
+      "Keep your elbow pinned to your side, bent to a right angle.",
+      "Rotate your forearm out like a backhand, then return slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "External_Rotation_with_Band",
@@ -10099,7 +10370,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the wide outer grips of the bar, elbows by your sides.",
+      "Curl to shoulder height, keeping your upper arms still.",
+      "Keep your back upright and lower the bar under control."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "EZ-Bar_Curl",
@@ -10137,7 +10412,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie on the bench with a close grip, the bar above your shoulders.",
+      "Bend only at the elbows to lower the bar towards your forehead.",
+      "Keep your elbows tucked in as you straighten your arms."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "EZ-Bar_Skullcrusher",
@@ -10173,7 +10452,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the pulley high and step back until your arms are straight.",
+      "Pull the rope towards your face, spreading your hands apart.",
+      "Keep your elbows high, level with your shoulders."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Face_Pull",
@@ -10216,7 +10499,11 @@
       "Loaded Carry"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Pick up the weights with a flat back, pushing through your heels.",
+      "Squeeze the handles hard and keep your shoulders down and back.",
+      "Walk tall with short, quick steps."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Farmers_Walk",
@@ -10427,7 +10714,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie flat with your legs off the end and hold the bench.",
+      "Keep a slight knee bend and lift your legs to vertical.",
+      "Lower slowly, keeping your back flat on the bench."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Flat_Bench_Lying_Leg_Raise",
@@ -10774,7 +11065,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Cross your arms over your chest, feet shoulder-width apart.",
+      "Sit down low, then jump straight up as high as you can.",
+      "Land softly with bent knees and sink into the next rep."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Freehand_Jump_Squat",
@@ -10969,7 +11264,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand a short step from the box, feet shoulder-width apart.",
+      "Swing your arms back as you dip, then drive them up to jump.",
+      "Land softly with bent knees, then step down one leg at a time."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Front_Box_Jump",
@@ -11079,7 +11378,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall with the dumbbells in front of your thighs.",
+      "Lift one arm to just above shoulder height, palm down.",
+      "Keep your torso still as you lower one arm and lift the other."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Front_Dumbbell_Raise",
@@ -11258,7 +11561,11 @@
       "Front Barbell Squat"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Rest the bar on the front of your shoulders, close to your neck.",
+      "Sit straight down between your heels, chest tall.",
+      "Keep your elbows high so the bar stays on your shoulders."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Front_Barbell_Squat",
@@ -11336,7 +11643,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Rest the bells on your forearms, hands close to your chin.",
+      "Sit down between your legs, pushing your knees out.",
+      "Keep your chest up and elbows tucked as you drive up."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Front_Squats_With_Two_Kettlebells",
@@ -11480,7 +11791,11 @@
       "Butt Lift (Bridge)"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie on your back, knees bent and feet flat near your hips.",
+      "Push through your heels and squeeze your glutes to lift.",
+      "Hold at the top with a straight line from shoulders to knees."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Butt_Lift_Bridge",
@@ -11549,7 +11864,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start on hands and knees, hands under your shoulders.",
+      "Push one heel up, knee bent, until your thigh is level.",
+      "Squeeze your glutes at the top and keep your lower back flat."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Glute_Kickback",
@@ -11587,7 +11906,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the weight close to your chest with both hands.",
+      "Sit down between your legs, keeping your chest tall.",
+      "Use your elbows to nudge your knees out at the bottom."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Goblet_Squat",
@@ -11691,7 +12014,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the bar low across your upper back, knees slightly bent.",
+      "Push your hips back and lower your chest towards the floor.",
+      "Keep your back flat and stop before it starts to round."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Good_Morning",
@@ -11884,7 +12211,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set your back flat on the pad, feet shoulder-width apart.",
+      "Lower slowly until your knees are bent past a right angle.",
+      "Push through your heels and stop just short of locking out."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Hack_Squat",
@@ -11927,7 +12258,11 @@
       "hammer-curls"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the dumbbells at your sides, palms facing in.",
+      "Curl one arm at a time, keeping your upper arm still.",
+      "Stand tall and lower each dumbbell slowly to your side."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Alternate_Hammer_Curl",
@@ -12089,7 +12424,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Kick up to the wall with your hands at shoulder width.",
+      "Lower slowly until your head nearly touches the floor.",
+      "Keep your body straight and tight as you press back up."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Handstand_Push-Ups",
@@ -12164,7 +12503,11 @@
       "Knee Raise"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hang from the bar with your shoulders pulled down.",
+      "Lift your knees to your chest and curl your hips up.",
+      "Lower slowly and keep your body still between reps."
+    ],
     "source": null
   },
   {
@@ -12183,7 +12526,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hang from the bar with your legs straight and together.",
+      "Lift straight legs until they are parallel to the floor.",
+      "Lower slowly, keeping your body still rather than swinging."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Hanging_Leg_Raise",
@@ -12393,7 +12740,11 @@
       "Thigh Abductor"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit tall with the pads against the outside of your knees.",
+      "Push your knees apart, pause, then bring them back slowly.",
+      "Keep your upper body still as your legs move."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Thigh_Abductor",
@@ -13075,7 +13426,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Use your thighs to help lift the dumbbells to your shoulders.",
+      "Press up until the dumbbells nearly touch above your upper chest.",
+      "Keep your back on the bench and lower the weights slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Incline_Dumbbell_Press",
@@ -13153,7 +13508,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit back on the incline and let your arms hang straight.",
+      "Curl up with palms forward, keeping your upper arms still.",
+      "Keep your back and shoulders against the bench."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Incline_Dumbbell_Curl",
@@ -13190,7 +13549,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie on a low incline with the dumbbells above your chest.",
+      "Lower your arms out wide in an arc to a chest stretch.",
+      "Move only at the shoulders, keeping your elbows slightly bent."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Incline_Dumbbell_Flyes",
@@ -13333,7 +13696,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Grip the bench edge with hands slightly wider than your shoulders.",
+      "Lower your chest to the edge, then push the bench away.",
+      "Keep your body straight from head to heels throughout."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Incline_Push-Up",
@@ -13648,7 +14015,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the bar at waist height and grip just wider than shoulders.",
+      "Pull your chest to the bar, squeezing your shoulder blades.",
+      "Keep your hips up in a straight line from shoulders to heels."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Inverted_Row",
@@ -14101,7 +14472,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start with your feet together and arms by your sides.",
+      "Jump your feet wide as your arms sweep up overhead.",
+      "Land lightly on the balls of your feet with soft knees."
+    ],
     "source": null
   },
   {
@@ -14238,7 +14613,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the kettlebell by the handle, tight to your chest.",
+      "Sit down between your heels, elbows inside your knees.",
+      "Keep your chest up and heels down as you stand."
+    ],
     "source": null
   },
   {
@@ -14260,7 +14639,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand on one leg with a slight bend in the knee.",
+      "Hinge at the hip as your free leg reaches straight back.",
+      "Keep your hips square to the floor the whole way."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Kettlebell_One-Legged_Deadlift",
@@ -14518,7 +14901,11 @@
       "kettlebell-swings"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start with the bell in front, then hike it back between your legs.",
+      "Snap your hips forward so the bell floats up to chest height.",
+      "Let your hips do the work and keep your arms loose."
+    ],
     "source": {
       "dataset": "2024-adult-compendium",
       "id": "compendium_02058",
@@ -14828,7 +15215,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Prop yourself on your forearms, back flat against the pad.",
+      "Raise your legs until your thighs are parallel to the floor.",
+      "Lift and lower slowly so your legs never swing."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Knee_Hip_Raise_On_Parallel_Bars",
@@ -15290,7 +15681,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the end of the bar at your shoulder, feet hip-width apart.",
+      "Press the bar up and forward until your arm is straight.",
+      "Squeeze your glutes and keep your hips square as you press."
+    ],
     "source": null
   },
   {
@@ -15317,7 +15712,11 @@
       "Wide-Grip Lat Pulldown"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lift your chest and lean back slightly.",
+      "Pull your elbows down to your sides.",
+      "Let the bar rise slowly to a full stretch."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Wide-Grip_Lat_Pulldown",
@@ -15473,7 +15872,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand on the band with the handles at your sides.",
+      "Raise your arms out to shoulder height, elbows slightly bent.",
+      "Keep your torso still and resist the band on the way down."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Lateral_Raise_-_With_Bands",
@@ -15583,7 +15986,11 @@
       "leg-extensions"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the pad on your lower shins, knees in line with the pivot.",
+      "Straighten your legs fully and pause at the top.",
+      "Lower slowly and keep your hips down on the seat."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Leg_Extensions",
@@ -15694,7 +16101,11 @@
       "Leg Press Machine"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Press your back into the pad, feet shoulder-width apart.",
+      "Lower the platform until your knees reach a right angle.",
+      "Press through your heels and keep a slight bend at the top."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Leg_Press",
@@ -16165,7 +16576,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the pulleys low and step forward, hands below your waist.",
+      "Sweep your hands up and together in front of your chest.",
+      "Keep your elbows slightly bent and your torso still."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Low_Cable_Crossover",
@@ -16863,7 +17278,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie face down with the pad just above your ankles.",
+      "Curl your heels as close to your glutes as you can.",
+      "Keep your hips on the pad and lower slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Lying_Leg_Curls",
@@ -16895,7 +17314,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie on your back with your arms flat by your sides.",
+      "Lift straight legs until they point at the ceiling.",
+      "Lower slowly and keep your lower back on the floor."
+    ],
     "source": null
   },
   {
@@ -17204,7 +17627,11 @@
       "Machine Bench Press"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so the handles sit level with your chest.",
+      "Press forward until your arms are straight, then return slowly.",
+      "Keep your back against the pad and your shoulders down."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Machine_Bench_Press",
@@ -17243,7 +17670,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the hip pad snug and your upper back on the backrest.",
+      "Drive through your heels and squeeze your glutes at the top.",
+      "Keep your ribs down so the lift comes from your hips."
+    ],
     "source": null
   },
   {
@@ -17262,7 +17693,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so your upper arms lie flat on the pad.",
+      "Curl the handles up, keeping your elbows tucked in.",
+      "Lower the handles slowly until your arms are nearly straight."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Machine_Preacher_Curls",
@@ -17301,7 +17736,11 @@
       "Machine Shoulder (Military) Press"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so the handles start at shoulder height.",
+      "Press the handles up until your arms are straight.",
+      "Keep your back flat against the pad and lower slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Machine_Shoulder_Military_Press",
@@ -17336,7 +17775,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so your elbows line up with the pivot.",
+      "Keep your upper arms on the pads as you straighten fully.",
+      "Return slowly and keep the weights from touching down."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Machine_Triceps_Extension",
@@ -17631,7 +18074,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand in a slight squat with your feet shoulder-width apart.",
+      "Take short steps forward, then back, with tension on the bands.",
+      "Push your knees out so they stay over your toes."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Monster_Walk",
@@ -17666,7 +18113,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start in a high plank with your hands under your shoulders.",
+      "Drive one knee towards your chest, then switch legs quickly.",
+      "Keep your hips down in line with your shoulders."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Mountain_Climbers",
@@ -17885,7 +18336,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Kneel with your ankles held firmly under a pad, body upright.",
+      "Lower slowly, keeping a straight line from knees to head.",
+      "Push off the floor with your hands to help you back up."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Natural_Glute_Ham_Raise",
@@ -17992,7 +18447,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Jump or step up so your chin starts over the bar.",
+      "Lower yourself as slowly as you can to straight arms.",
+      "Keep your shoulders down and your body still the whole way."
+    ],
     "source": null
   },
   {
@@ -18707,7 +19166,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Soften your knees and hinge forward with a flat back.",
+      "Row the kettlebell to your stomach, shoulder blade drawn back.",
+      "Keep your shoulders square and lower the bell with control."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "One-Arm_Kettlebell_Row",
@@ -19221,7 +19684,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Strap the cuff to your ankle and hold the frame for support.",
+      "Drive the leg back in an arc by squeezing your glute.",
+      "Keep your abs tight so your lower back stays still."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "One-Legged_Cable_Kickback",
@@ -19317,7 +19784,11 @@
       "Standing Dumbbell Triceps Extension"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold one dumbbell overhead in both hands, arms straight.",
+      "Lower it behind your head, upper arms close to your ears.",
+      "Keep your elbows pointing up as you straighten your arms."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Standing_Dumbbell_Triceps_Extension",
@@ -19412,7 +19883,11 @@
       "Standing Press"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start with the bar on your upper chest, elbows slightly forward.",
+      "Press straight up, moving your head back to clear the bar.",
+      "Squeeze your glutes and keep your ribs down as you lock out."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Standing_Military_Press",
@@ -19448,7 +19923,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the ball in both hands, feet shoulder-width apart.",
+      "Reach the ball high overhead and rise onto your toes.",
+      "Slam it down just in front of you, bending at hips and knees."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Overhead_Slam",
@@ -19598,7 +20077,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand side-on to the cable with the handle at your chest.",
+      "Press straight out from your chest and hold for a moment.",
+      "Keep your chest facing forward as the cable tries to twist you."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Pallof_Press",
@@ -19828,7 +20311,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start at the top with arms locked and shoulders pressed down.",
+      "Lower until your elbows reach about 90 degrees, then push up.",
+      "Keep your body still and lower under control."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Parallel_Bar_Dip",
@@ -20005,7 +20492,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Walk your feet in and raise your hips into an upside-down V.",
+      "Lower your head to a spot just in front of your hands.",
+      "Point your elbows back rather than out to the sides."
+    ],
     "source": null
   },
   {
@@ -20118,7 +20609,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Put your elbows under your shoulders and rest on your toes.",
+      "Hold a straight line from your head to your heels.",
+      "Squeeze your glutes to stop your hips sagging."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Plank",
@@ -20261,7 +20756,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand wide with toes out, holding the dumbbell between your legs.",
+      "Push your knees out over your toes as you lower.",
+      "Keep your torso upright and the dumbbell hanging still."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Plie_Dumbbell_Squat",
@@ -20616,7 +21115,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand facing away, rope between your legs and feet wide.",
+      "Push your hips back, knees soft, until you feel your hamstrings.",
+      "Drive your hips forward to stand, keeping your arms straight."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Pull_Through",
@@ -20653,7 +21156,11 @@
       "Pullups"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hang with palms facing away, hands just wider than shoulders.",
+      "Drive your elbows down and back to bring your chest to the bar.",
+      "Lower under control to a full hang and keep your legs still."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Pullups",
@@ -20760,7 +21267,11 @@
       "Pushups"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start in a plank with your body straight from head to heels.",
+      "Lower your chest almost to the floor, then press back up.",
+      "Squeeze your glutes and brace your abs to stop your hips sagging."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Pushups",
@@ -20868,7 +21379,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set your hands just inside shoulder width, under your chest.",
+      "Lower with your elbows brushing your sides, then press up.",
+      "Hold a straight line from head to heels the whole time."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Push-Ups_-_Close_Triceps_Position",
@@ -21283,7 +21798,10 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Slide the seat so your leg is almost straight at full reach.",
+      "Sit back against the backrest and pedal in smooth circles."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Recumbent_Bike",
@@ -21669,7 +22187,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie with arms by your sides and knees bent above your hips.",
+      "Curl your hips off the floor, bringing your knees to your chest.",
+      "Lower your hips slowly instead of swinging your legs."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Reverse_Crunch",
@@ -21705,7 +22227,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie chest down on an incline bench, palms facing each other.",
+      "Raise the weights out to the sides in an arc, elbows slightly bent.",
+      "Squeeze your shoulder blades together, then lower slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Reverse_Flyes",
@@ -21896,7 +22422,11 @@
       "Dumbbell Rear Lunge"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold a dumbbell at each side and stand tall.",
+      "Step back and lower your back knee towards the floor.",
+      "Keep your torso upright and push up through your front foot."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Rear_Lunge",
@@ -21930,7 +22460,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so the handles are level with your shoulders.",
+      "Sweep your arms out and back in a wide arc, elbows slightly bent.",
+      "Keep your chest on the pad and return the weight slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Reverse_Machine_Flyes",
@@ -22338,7 +22872,11 @@
       "RDL"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Keep a slight bend in your knees and your shins vertical.",
+      "Push your hips back and slide the bar down your thighs.",
+      "Lower only as far as you can keep your back flat."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Romanian_Deadlift",
@@ -22489,7 +23027,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Turn the rope with your wrists, elbows close to your sides.",
+      "Jump just high enough to clear the rope.",
+      "Land softly on the balls of your feet."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Rope_Jumping",
@@ -22549,7 +23091,11 @@
       "Triceps Pushdown - Rope Attachment"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the rope with palms facing in, elbows tucked at your sides.",
+      "Push down and pull the rope ends apart beside your thighs.",
+      "Keep your upper arms still and let the rope rise slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Triceps_Pushdown_-_Rope_Attachment",
@@ -22675,7 +23221,11 @@
       "Erg"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit tall with shins vertical and arms straight to start.",
+      "Push with your legs first, then lean back and pull.",
+      "Return arms, then body, then legs."
+    ],
     "source": null
   },
   {
@@ -22840,7 +23390,11 @@
       "Jogging"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall with a slight forward lean from your ankles.",
+      "Take short, quick steps that land under your hips.",
+      "Relax your shoulders and swing your arms forward and back."
+    ],
     "source": null
   },
   {
@@ -22897,7 +23451,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lean back into a V, holding the ball out in front of you.",
+      "Rotate from your ribs so your shoulders turn with the ball.",
+      "Keep your back long and chest lifted as you twist."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Russian_Twist",
@@ -23073,7 +23631,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit on the bench, band behind your ankles, legs straight.",
+      "Bend your knees to pull your heels back towards the bench.",
+      "Pause, then let your legs straighten slowly against the band."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Seated_Band_Hamstring_Curl",
@@ -23331,7 +23893,11 @@
       "seated-cable-rows"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit tall with knees slightly bent and your chest up.",
+      "Pull the handle to your stomach, elbows close to your sides.",
+      "Hold your torso still and let the handle return slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Seated_Cable_Rows",
@@ -23402,7 +23968,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the pad snug on your lower thighs, heels off the edge.",
+      "Lower your heels slowly to a deep stretch, then rise high.",
+      "Pause at the top and bottom rather than bouncing."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Seated_Calf_Raise",
@@ -23920,7 +24490,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit back and lock the lap pad just above your knees.",
+      "Pull your heels down and back as far as they will go.",
+      "Keep your torso still and let the pad rise slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Seated_Leg_Curl",
@@ -24417,7 +24991,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand on the band and bring the handles to shoulder height.",
+      "Press straight up until your arms are fully extended.",
+      "Brace your core and lower the handles slowly against the band."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Shoulder_Press_-_With_Bands",
@@ -24759,7 +25337,11 @@
       "Side Bridge"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set your elbow under your shoulder and stack your feet.",
+      "Lift your hips to make a straight line from head to feet.",
+      "Keep your top hip stacked over your bottom hip."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Side_Bridge",
@@ -25112,7 +25694,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand on one foot, holding a wall or rail for balance.",
+      "Rise as high as you can onto the ball of your foot.",
+      "Lower slowly and keep your weight over your big toe."
+    ],
     "source": null
   },
   {
@@ -25131,7 +25717,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie with one foot flat and hug the other knee to your chest.",
+      "Drive through your heel and squeeze your glute at the top.",
+      "Keep both hips level as you rise and lower."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Single_Leg_Glute_Bridge",
@@ -25348,7 +25938,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand on one leg, knee soft, dumbbell in the opposite hand.",
+      "Hinge forward as your free leg reaches back in a straight line.",
+      "Keep your hips square to the floor as you lower and rise."
+    ],
     "source": null
   },
   {
@@ -25836,7 +26430,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Line the bench up so the bar lowers to the middle of your chest.",
+      "Twist the bar to unhook it, then lower and press under control.",
+      "Keep your shoulder blades squeezed and feet flat as you press."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Smith_Machine_Bench_Press",
@@ -26134,7 +26732,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the incline bench so the bar lowers to your upper chest.",
+      "Twist the bar to unhook it, then lower and press under control.",
+      "Keep your back and hips on the bench as you press."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Smith_Machine_Incline_Bench_Press",
@@ -26246,7 +26848,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the bench so the bar comes down just in front of your face.",
+      "Lower the bar to chin level, then press up to straight arms.",
+      "Sit tall with your feet planted and your core braced."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Smith_Machine_Overhead_Shoulder_Press",
@@ -26479,7 +27085,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the bar across your upper back, below your neck.",
+      "Stand with your feet a little in front of the bar.",
+      "Lower with your chest up, then push through your heels."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Smith_Machine_Squat",
@@ -26953,7 +27563,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Start in a lunge with your front knee over your foot.",
+      "Drive up through both legs and swing your arms for height.",
+      "Land softly back in the lunge, bending both knees."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Split_Jump",
@@ -26991,7 +27605,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set up in a long split stance, a dumbbell at each side.",
+      "Lower straight down by bending both knees.",
+      "Drive through your front heel, knee in line with your foot."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Split_Squat_with_Dumbbells",
@@ -27258,7 +27876,11 @@
       "Stairmaster"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand upright with your hands resting lightly on the handles.",
+      "Step in a steady rhythm without letting the pedals hit bottom.",
+      "Push through your whole foot, heels down, on each step."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Stairmaster",
@@ -27671,7 +28293,11 @@
       "standing-calf-raises"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand under the pads with the balls of your feet on the block.",
+      "Rise as high as you can, then lower to a full stretch.",
+      "Keep a slight bend in your knees and hold them still."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Standing_Calf_Raises",
@@ -27742,7 +28368,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold a dumbbell in each hand, balls of feet on a low step.",
+      "Push up onto your toes as high as you can and pause.",
+      "Stand tall, knees soft, and lower your heels slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Standing_Dumbbell_Calf_Raise",
@@ -27778,7 +28408,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall with the dumbbells at head height, elbows out.",
+      "Press both dumbbells straight up until they are over your head.",
+      "Keep your legs still and your torso upright as you press."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Standing_Dumbbell_Press",
@@ -28900,7 +29534,11 @@
       "Dumbbell Step Ups"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Plant your whole foot on the box, a dumbbell at each side.",
+      "Drive through the heel on the box, keeping the back foot light.",
+      "Stand tall at the top, then step down slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Dumbbell_Step_Ups",
@@ -29121,7 +29759,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie across the bench on your shoulders, hips low, feet flat.",
+      "Lower the dumbbell behind your head in an arc, arms straight.",
+      "Stop at a chest stretch and pull back along the same arc."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Straight-Arm_Dumbbell_Pullover",
@@ -29157,7 +29799,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Step back and lean forward slightly, arms long with soft elbows.",
+      "Sweep the bar down in an arc until it reaches your thighs.",
+      "Hold the same slight elbow bend and move only at the shoulders."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Straight-Arm_Pulldown",
@@ -29323,7 +29969,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Brace your core and stand tall with one dumbbell at your side.",
+      "Keep your shoulders level and resist leaning towards the weight.",
+      "Walk with steady steps, then swap hands and repeat."
+    ],
     "source": null
   },
   {
@@ -29350,7 +30000,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Take a wide stance, toes out, bar over the middle of your feet.",
+      "Spread the floor with your feet and push your knees out.",
+      "Keep your chest up and your back flat as the bar leaves the floor."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Sumo_Deadlift",
@@ -29472,7 +30126,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lie face down with your arms stretched out in front.",
+      "Lift your arms, chest and legs together and hold briefly.",
+      "Keep your eyes on the floor so your neck stays long."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Superman",
@@ -29682,7 +30340,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hold the handles and lean into the straps with arms straight.",
+      "Lower slowly until your hands are beside your chest, then press up.",
+      "Keep your body rigid and the handles steady as you move."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Suspended_Push-Up",
@@ -29980,7 +30642,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Straddle the bar with hips back, chest up and arms straight.",
+      "Pull the handle to your upper stomach, shoulder blades together.",
+      "Keep your torso still and lift the weight smoothly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "T-Bar_Row_with_Handle",
@@ -30236,7 +30902,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Sit tall with the pads against the inside of your knees.",
+      "Squeeze your knees together, pause, then open them slowly.",
+      "Keep your upper body still and move smoothly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Thigh_Adductor",
@@ -30398,7 +31068,11 @@
       "Trap Bar DL"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand in the centre of the bar and grip the handles evenly.",
+      "Lower your hips, lift your chest, then drive through your heels.",
+      "Keep your back flat and lower the bar under control."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Trap_Bar_Deadlift",
@@ -30430,7 +31104,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Clip the safety key to your clothes before you start.",
+      "Stay in the middle of the belt and look straight ahead.",
+      "Let your arms swing freely rather than holding the rails."
+    ],
     "source": null
   },
   {
@@ -30449,7 +31127,11 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Hinge forward with a flat back, upper arms tight to your sides.",
+      "Straighten your arms behind you, moving only your forearms.",
+      "Keep your elbows high and lower the weights slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Tricep_Dumbbell_Kickback",
@@ -30516,7 +31198,11 @@
       "Tricep Pushdown"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Grip the bar at shoulder width, elbows tucked at your sides.",
+      "Push the bar down until your arms are fully straight.",
+      "Keep your upper arms still and let the bar rise slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Triceps_Pushdown",
@@ -30623,7 +31309,11 @@
       "Suspended Row"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Lean back on straight arms, body in one line from head to heels.",
+      "Pull your chest up to the handles, elbows close to your sides.",
+      "Keep your hips up and lower yourself back slowly."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Suspended_Row",
@@ -30726,7 +31416,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Clean both kettlebells to your shoulders and brace your core.",
+      "Press up until your arms are straight and biceps by your ears.",
+      "Squeeze your glutes, lats and abs to stay solid throughout."
+    ],
     "source": {
       "dataset": "free-exercise-db",
       "id": "Two-Arm_Kettlebell_Military_Press",
@@ -30932,7 +31626,10 @@
       "Stationary Bike"
     ],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Set the seat so your knee is slightly bent at the bottom.",
+      "Keep your hips still on the seat and pedal in smooth circles."
+    ],
     "source": null
   },
   {
@@ -31233,7 +31930,10 @@
     "secondary_muscles": [],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Stand tall with your eyes ahead and shoulders relaxed.",
+      "Land on your heel and roll through to push off your toes."
+    ],
     "source": null
   },
   {
@@ -31344,7 +32044,11 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Keep your torso upright with a dumbbell at each side.",
+      "Take a long step and drop your back knee towards the floor.",
+      "Drive through your front heel to step into the next stride."
+    ],
     "source": null
   },
   {
@@ -31421,7 +32125,10 @@
     ],
     "aliases": [],
     "programmable": true,
-    "cues": [],
+    "cues": [
+      "Slide down the wall until your knees are at a right angle.",
+      "Keep your back flat on the wall, knees over your ankles."
+    ],
     "source": null
   },
   {

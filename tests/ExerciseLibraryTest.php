@@ -79,7 +79,7 @@ final class ExerciseLibraryTest extends TestCase
             foreach ($rows as &$row) {
                 if ($row['slug'] === 'back-squat') {
                     $row['name'] = 'Barbell Back Squat';
-                    $row['cues'] = ['Brace before you descend.'];
+                    $row['cues'] = ['Brace before you descend.', 'Drive the floor away.'];
                 }
             }
             unset($row);
@@ -87,7 +87,7 @@ final class ExerciseLibraryTest extends TestCase
                 'slug' => 'test-press', 'name' => 'Test Press', 'category' => 'strength', 'pattern' => 'vertical_push',
                 'level' => 'beginner', 'load_type' => 'weight', 'equipment' => ['dumbbell'],
                 'primary_muscles' => ['shoulders'], 'secondary_muscles' => ['triceps'], 'aliases' => ['Pressy'],
-                'programmable' => true, 'cues' => [], 'source' => null,
+                'programmable' => true, 'cues' => ['Stand tall.', 'Press straight up.'], 'source' => null,
             ];
 
             $report = (new Seeder($this->db))->seed(SeedFile::parse(json_encode($rows, JSON_THROW_ON_ERROR)));
@@ -97,7 +97,7 @@ final class ExerciseLibraryTest extends TestCase
             self::assertNotNull($squat);
             self::assertSame($squatId, $squat['id'], 'an exercise keeps its id when it changes');
             self::assertSame('Barbell Back Squat', $squat['name']);
-            self::assertSame(['Brace before you descend.'], json_decode((string) $squat['cues'], true));
+            self::assertSame(['Brace before you descend.', 'Drive the floor away.'], json_decode((string) $squat['cues'], true));
             self::assertNull($this->db->value('SELECT id FROM exercises WHERE slug = ?', ['pull-up']));
             self::assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM exercise_aliases WHERE exercise_id = ?', [$pullUpId]));
             self::assertSame('test-press', $this->db->value(
@@ -197,9 +197,31 @@ final class ExerciseLibraryTest extends TestCase
 
     public function testOnlyStrengthCoreAndCardioCanBeProgrammable(): void
     {
-        $problems = self::problems([self::row(['category' => 'mobility', 'programmable' => true])]);
+        $problems = self::problems([self::row(['category' => 'mobility', 'programmable' => true, 'cues' => ['Go slow.', 'Breathe out.']])]);
 
         self::assertSame(['row-press: a mobility exercise cannot be programmable'], $problems);
+    }
+
+    public function testProgrammableExercisesHaveTwoOrThreeShortCues(): void
+    {
+        $long = str_repeat('Slow ', 16) . 'down.';
+        $problems = self::problems([
+            self::row(['programmable' => true]),
+            self::row(['slug' => 'a', 'name' => 'A', 'programmable' => true, 'cues' => ['Brace.', 'Lower slowly', 'brace.']]),
+            self::row(['slug' => 'b', 'name' => 'B', 'cues' => ['One.', 'Two.', 'Three.', 'Four.']]),
+            self::row(['slug' => 'c', 'name' => 'C', 'cues' => [$long]]),
+        ]);
+
+        self::assertSame([
+            'row-press: a programmable exercise has 2 or 3 cues; there are 0',
+            'a: the cue "Lower slowly" must be one line ending in a full stop',
+            'a: the cue "brace." is there twice',
+            'b: cues holds at most 3; there are 4',
+            'c: cues is longer than 80 characters',
+        ], $problems);
+
+        // An exercise programs never use may have none.
+        self::assertCount(1, SeedFile::parse(json_encode([self::row()], JSON_THROW_ON_ERROR)));
     }
 
     public function testNamesAndAliasesMustPointAtOneExercise(): void
