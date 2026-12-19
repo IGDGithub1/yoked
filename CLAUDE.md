@@ -29,6 +29,10 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   machine and cable work goes all out for muscle and tone; quieter screens, with detail behind
   sheets). Next: the owner trains with it on dev, from the program that starts Monday, Dec 21.
   The owner trains on Android and the second user on iPhone; test both.
+- Drafted: step 3, "It adapts" (`docs/specs/03-it-adapts.md`): next time's weights set by code
+  from the logs, a weekly check-in and review by Claude with small named changes, pause a week,
+  and calorie targets that follow the weight trend. Nine questions wait for the owner; building
+  waits for their answers and for step 2's checkpoint.
 - Food runs in tandem with training (`docs/PRINCIPLES.md`, "The plan"): when training waits on
   the users, work moves to food. The profile (`docs/specs/profile.md`, approved) is built and on
   dev: the questions a new account answers first, a nudge for existing accounts, targets worked
