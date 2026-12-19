@@ -1990,3 +1990,460 @@ header h1:focus {
 .macro-fields input {
   font-size: 1.125rem;
 }
+
+/*
+ * Food (food/FoodTab.tsx, food/AddFood.tsx): the day's rings, its meals, and the add panel.
+ * Calories carry the accent; the macros are drawn in ink, quieter. Past its target a ring is
+ * simply full: nothing turns red.
+ */
+
+.food-head {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.food-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.25rem;
+}
+
+.food-head-top .button--text {
+  margin: -0.75rem -0.625rem -0.75rem 0;
+}
+
+.day-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.day-switch h1 {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(1.625rem, 8vw, 2rem);
+}
+
+.day-switch .icon-button {
+  border: 0;
+  background: none;
+}
+
+.day-switch .icon-button:disabled {
+  color: var(--line);
+}
+
+.rings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.ring {
+  --ring-colour: color-mix(in srgb, var(--ink) 55%, transparent);
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.ring--calories {
+  --ring-colour: var(--violet);
+}
+
+.ring-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 4.75rem;
+  aspect-ratio: 1;
+  margin-bottom: 0.25rem;
+}
+
+.ring-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring-colour) var(--fill), var(--divider) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 0.4375rem), #000 calc(100% - 0.375rem));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 0.4375rem), #000 calc(100% - 0.375rem));
+}
+
+.ring-number {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: clamp(0.875rem, 4vw, 1.0625rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ring-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.ring-target {
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.fibre {
+  text-align: center;
+}
+
+.weight-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -0.5rem 0;
+  padding: 0 0.25rem 0 1rem;
+  font-size: 0.9375rem;
+}
+
+.weight-line strong {
+  font-weight: 600;
+}
+
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.inline-form input,
+.filter,
+.amount-input {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.inline-form input:focus-visible,
+.filter:focus-visible,
+.amount-input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--violet);
+}
+
+.inline-form .button--small {
+  flex: none;
+}
+
+.meal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+/* Grids that hold fields: a column never grows past the card for an input's own width. */
+.food .stack,
+.food .stack-s,
+.found {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.meal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.meal-head h2 {
+  font-size: 1.0625rem;
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  border-top: 1px solid var(--divider);
+}
+
+.entry-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 3.25rem;
+}
+
+.entry-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.375rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.food-name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.entry-amount,
+.amount-button {
+  justify-self: start;
+  color: var(--violet-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.amount-button {
+  min-height: 2.75rem;
+  margin: -0.625rem 0 -0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.entry-kcal {
+  flex: none;
+  min-width: 2.5rem;
+  font-size: 0.9375rem;
+  text-align: right;
+}
+
+.star {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+}
+
+.star[aria-pressed='true'] {
+  color: var(--violet);
+}
+
+.entry-edit {
+  padding: 0.25rem 0 1rem;
+}
+
+.entry-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.meal-macros {
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--divider);
+  text-align: right;
+}
+
+.meal-add {
+  justify-self: start;
+  margin: 0 -0.625rem -0.5rem;
+}
+
+.meal-panel {
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--divider);
+}
+
+.segmented--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.segmented--four button {
+  padding: 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.segmented button[aria-checked='true'] {
+  border-color: var(--violet);
+  background: var(--tint);
+  color: var(--violet-ink);
+}
+
+.ways {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+
+.ways button {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  padding: 0 0.375rem;
+  white-space: nowrap;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.ways button[aria-selected='true'] {
+  border-bottom-color: var(--violet);
+  color: var(--ink);
+}
+
+.ways-count {
+  font-weight: 500;
+}
+
+.added {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0 0 0.875rem;
+  border-radius: var(--radius-m);
+  background: var(--tint);
+  font-size: 0.9375rem;
+}
+
+.add-close {
+  justify-self: center;
+}
+
+.food-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.food-list > li + li {
+  border-top: 1px solid var(--divider);
+}
+
+.usual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.375rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.usual-text {
+  display: grid;
+  min-width: 0;
+}
+
+.star-mark {
+  color: var(--violet);
+}
+
+.found {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.found-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.found-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.found-row .button--small {
+  flex: none;
+}
+
+.amount-own {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.amount-input {
+  flex: 1 1 6rem;
+}
+
+.amount-unit {
+  flex: 1 1 10rem;
+}
+
+.scanner-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-m);
+  background: var(--ink);
+}
+
+.scanner-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scanner-aim {
+  position: absolute;
+  inset: 30% 12%;
+  border: 2px solid #ffffff;
+  border-radius: var(--radius-s);
+}
+
+.hand-serving,
+.hand-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.hand-numbers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hand-serving .field,
+.hand-numbers .field,
+.hand-serving input,
+.hand-numbers input {
+  min-width: 0;
+}
+
+@media (max-width: 22rem) {
+  .hand-numbers,
+  .meal-pick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ways button {
+    font-size: 0.875rem;
+  }
+}

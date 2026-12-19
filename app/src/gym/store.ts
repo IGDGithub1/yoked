@@ -32,10 +32,19 @@ import { uuid } from './rules';
  * What waits belongs to one account and is only ever sent for it; the server checks too. Other
  * tabs are told when something changes and read storage again. Sending holds a lock, so two tabs
  * do not send the same changes at once (it would be harmless, only wasteful).
+ *
+ * The food log's changes wait in the same queue (enqueue(), from food/store.ts): one queue, sent
+ * in the order things were done, whatever they were.
  */
 
-/** A change waiting to be sent. Keys sort in the order the changes were made. */
+/**
+ * A change waiting to be sent. Keys sort in the order the changes were made. `workout` is the
+ * workout it changes, or what else it is about (FOOD for the food log).
+ */
 export type Waiting = { key: string; user: number; change: Change; workout: string };
+
+/** What a food log change is about, in place of a workout. */
+export const FOOD = 'food';
 /** A change the server refused, kept to show on its workout with the reason. */
 export type Refused = Waiting & { error: string };
 /** A workout as kept on the phone, with when it was last changed here (ms). */
@@ -88,14 +97,14 @@ function set(next: Partial<GymState>) {
   listeners.forEach((l) => l());
 }
 
+/** Be told of every change to the state; returns how to stop. */
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function useGym(): GymState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-  );
+  return useSyncExternalStore(subscribe, () => state);
 }
 
 export function current(): GymState {
@@ -141,7 +150,8 @@ function reset(owner: number | null) {
 
 // The journal: one localStorage entry per change on its way into storage.
 
-type Entry = { item: Waiting; kept: Kept };
+/** A change, and the workout it changed (none for the food log's changes). */
+type Entry = { item: Waiting; kept?: Kept };
 const JOURNAL = 'yoked.journal.';
 
 function journal(entry: Entry): string {
@@ -201,7 +211,7 @@ async function restore(user: number): Promise<void> {
     const items = [...left.values()].map((e) => e.item).filter((w) => !have.has(w.key));
     const newest = new Map(kept.map((k) => [k.id, k]));
     for (const { kept: k } of left.values()) {
-      if ((newest.get(k.id)?.changed ?? -1) < k.changed) {
+      if (k && (newest.get(k.id)?.changed ?? -1) < k.changed) {
         newest.set(k.id, k);
       }
     }
@@ -351,6 +361,11 @@ export function setsWaiting(queue: Waiting[]): number {
   return new Set(queue.filter((w) => w.change.type === 'set').map((w) => w.change.id)).size;
 }
 
+/** How many foods eaten are waiting to be sent: added, changed or removed. */
+export function foodsWaiting(queue: Waiting[]): number {
+  return new Set(queue.filter((w) => w.change.type === 'food' || w.change.type === 'food_remove').map((w) => w.change.id)).size;
+}
+
 // Changes
 
 function now(): string {
@@ -380,13 +395,28 @@ function put(workout: Workout, change: Change) {
   if (user === null) {
     return;
   }
-  const item: Waiting = { key: nextKey(), user, change, workout: workout.id };
   const at = Date.now();
   changed[workout.id] = at;
-  set({ workouts: { ...state.workouts, [workout.id]: workout }, queue: [...state.queue, item] });
-  const kept: Kept = { id: workout.id, user, workout, changed: at };
-  const name = journal({ item, kept });
-  void write({ store: 'queue', put: [item] }, { store: 'workouts', put: [kept] })
+  wait(user, change, { id: workout.id, user, workout, changed: at }, { workouts: { ...state.workouts, [workout.id]: workout } });
+}
+
+/**
+ * Queue a change that is not a workout's (the food log's): journalled, stored and sent like the
+ * gym's. Returns its key, or null when no one is signed in.
+ */
+export function enqueue(change: Change): string | null {
+  const user = state.owner;
+  if (user === null) {
+    return null;
+  }
+  return wait(user, change, undefined, {});
+}
+
+function wait(user: number, change: Change, kept: Kept | undefined, next: Partial<GymState>): string {
+  const item: Waiting = { key: nextKey(), user, change, workout: kept?.id ?? FOOD };
+  set({ ...next, queue: [...state.queue, item] });
+  const name = journal(kept ? { item, kept } : { item });
+  void write({ store: 'queue', put: [item] }, ...(kept ? [{ store: 'workouts' as const, put: [kept] }] : []))
     .then((ok) => {
       if (ok) {
         stored.add(item.key);
@@ -395,6 +425,7 @@ function put(workout: Workout, change: Change) {
       }
     })
     .finally(() => void flush());
+  return item.key;
 }
 
 export function start(program: Program, sessionId: number, week: number, date: string): string {

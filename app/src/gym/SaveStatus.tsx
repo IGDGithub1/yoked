@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { setsWaiting, useGym, type Waiting } from './store';
+import { foodsWaiting, setsWaiting, useGym, type Waiting } from './store';
 
 /** Asks the app to go to the sign-in screen, keeping what waits on the phone. */
 export const SIGN_IN_AGAIN = 'yoked:sign-in-again';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** "2 sets", "1 set", or "Changes" when no set is among them (a finish, a note). */
+/**
+ * "2 sets", "1 food", "2 sets and 1 food", or "Changes" when neither is among them (a finish, a
+ * note, a star).
+ */
 export function waitingWords(queue: Waiting[]): string {
-  const sets = setsWaiting(queue);
-  return sets === 0 ? 'Changes' : sets === 1 ? '1 set' : `${sets} sets`;
+  const count = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? '' : 's'}`);
+  const words = [count(setsWaiting(queue), 'set'), count(foodsWaiting(queue), 'food')].filter((w) => w !== null);
+  return words.length === 0 ? 'Changes' : words.join(' and ');
 }
 
 /**

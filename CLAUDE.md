@@ -35,8 +35,12 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   out by code, and a bottom bar with Training, Food and You. The owner fills it in and checks
   the targets. Food tracking (`docs/specs/food-tracking.md`, approved) is under way: batch 1, the
   server (foods, favourites and weights through `POST /api/sync`, the day, usuals, search by
-  Claude, barcodes through Open Food Facts), is on the branch; next, the screens. What the owner
-  finds while training is fixed first.
+  Claude, barcodes through Open Food Facts), and batch 2, the screens (the day with its rings,
+  the add panel with usuals, scan, search and by hand, amounts, stars, weight), are on the
+  branch, not yet on dev; next, batch 3 (no signal and both phones). Before the
+  owner tests food, they add `food.user_agent` to `config.php` on dev (and later production); see
+  the food spec, "Before testing". Remind them when food goes onto dev. What the owner finds
+  while training is fixed first.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
@@ -94,7 +98,9 @@ app/src/                 the React app; api.ts is the only place that calls the 
 app/src/storage.ts       the phone's storage (IndexedDB): copies of answers, the queue, workouts
 app/src/gym/             gym mode: Today, the gym screen, rest timer, logging rules, the store
 app/src/Quiz.tsx         one question a screen, for the training quiz and the profile
-app/src/You.tsx          the You and Food tabs and the bottom bar
+app/src/You.tsx          the You tab and the bottom bar
+app/src/food/            the Food tab: the day, the add panel, amounts, the scanner, and the store
+                         (days and usuals, with the phone's changes on the gym's queue)
 app/e2e/                 Playwright tests: logging with no signal, two tabs, an expired sign-in
 database/seed/           exercises.json, the library's source of truth, and its README (fields, cleanup)
 ```

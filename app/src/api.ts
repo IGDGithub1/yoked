@@ -539,7 +539,14 @@ export type Change =
   | { type: 'start'; id: string; at: string; session_id: number; week: number; date: string }
   | ({ type: 'set'; id: string; at: string; workout: string; slot_id: number; set: number; logged_at: string } & SetValues)
   | { type: 'remove'; id: string; at: string }
-  | { type: 'finish'; id: string; at: string; note?: string | null };
+  | { type: 'finish'; id: string; at: string; note?: string | null }
+  // Food: the whole entry each time, the newest wins; a removed entry stays removed.
+  | { type: 'food'; id: string; at: string; date: string; meal: Meal; food: Food; amount: number; unit: FoodUnit; source: FoodSource; reference: string | null }
+  | { type: 'food_remove'; id: string; at: string }
+  /** A food is its name and serving, so the star on any entry finds the same favourite. */
+  | { type: 'favourite'; id: string; at: string; food: Food; starred: boolean; reference: string | null }
+  /** The day's body weight, in kg: one a day. */
+  | { type: 'weight'; id: string; at: string; date: string; kg: number };
 
 export type ChangeResult = { id: string; status: 'saved' | 'refused'; error?: string };
 
@@ -568,4 +575,76 @@ export type History = {
 
 export function getHistory(slug: string): Promise<History> {
   return send<History>('GET', `exercises/${encodeURIComponent(slug)}/history`);
+}
+
+// Food (docs/specs/food-tracking.md). Adding, changing and removing foods, stars and weights go
+// through sync with the gym's changes, so they wait on the phone with no signal.
+
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
+/** An amount is a number of servings, or grams when the serving's weight is known. */
+export type FoodUnit = 'serving' | 'g';
+export type FoodSource = 'search' | 'barcode' | 'usual' | 'hand' | 'quick';
+
+/** Calories are always known; the rest can be unknown (null) for a food added by hand. */
+export type Numbers = { calories: number; protein: number | null; carbs: number | null; fibre: number | null; fat: number | null };
+/** A food and its numbers for one serving. Carbs are total carbohydrate, fibre included. */
+export type Food = Numbers & { name: string; serving: string; serving_g: number | null };
+
+export type FoodEntry = {
+  id: string;
+  meal: Meal;
+  food: Food;
+  amount: number;
+  unit: FoodUnit;
+  /** The numbers for what was eaten. */
+  eaten: Numbers;
+  source: FoodSource;
+  reference: string | null;
+  favourite: boolean;
+};
+
+export type Totals = { calories: number; protein: number; carbs: number; fibre: number; fat: number };
+
+export type FoodDay = {
+  date: string;
+  meals: Record<Meal, FoodEntry[]>;
+  totals: Totals;
+  /** The day's body weight in kg, if one was recorded. */
+  weight: number | null;
+  /** Null until the profile is done. */
+  targets: Targets | null;
+  /** The person's today, in their time zone. */
+  today: string;
+};
+
+export type Usual = {
+  food: Food;
+  /** The amount last eaten (a favourite not eaten lately: one serving). */
+  amount: number;
+  unit: FoodUnit;
+  reference: string | null;
+  favourite: boolean;
+  times: number;
+  last_eaten: string | null;
+  /** How many times it was eaten at each meal. */
+  meals: Record<Meal, number>;
+};
+
+/** A day: today when no date is given. */
+export function getFoodDay(date?: string): Promise<FoodDay> {
+  return send<FoodDay>('GET', date === undefined ? 'food/day' : `food/day?date=${encodeURIComponent(date)}`);
+}
+
+export function getUsuals(): Promise<{ usuals: Usual[] }> {
+  return send<{ usuals: Usual[] }>('GET', 'food/usuals');
+}
+
+/** What someone ate, in their own words: one food for each thing named. Needs a signal. */
+export function searchFoods(query: string): Promise<{ foods: Food[] }> {
+  return send<{ foods: Food[] }>('POST', 'food/search', { query });
+}
+
+/** The food for a barcode; `guess` when it was not in the barcode database. */
+export function lookupBarcode(code: string): Promise<{ food: Food; guess: boolean; reference: string }> {
+  return send<{ food: Food; guess: boolean; reference: string }>('GET', `food/barcode/${encodeURIComponent(code)}`);
 }

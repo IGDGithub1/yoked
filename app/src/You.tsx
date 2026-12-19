@@ -23,7 +23,7 @@ import { heightText, rateText, unitsOf, weightText, type Units } from './units';
  * The You and Food tabs, and the bar that moves between the tabs.
  *
  *   #/you    the profile, the targets, the training answers, and signing out
- *   #/food   the targets, until food tracking is built (docs/specs/food-tracking.md)
+ *   #/food   the food log: food/FoodTab.tsx
  */
 
 /** The profile's three parts, each changed on its own from the You tab. */
@@ -74,41 +74,6 @@ export function FinishProfile({ onOpen }: { onOpen: () => void }) {
       </span>
       <span aria-hidden="true">›</span>
     </button>
-  );
-}
-
-export function FoodTab({ profile, onOpenProfile }: { profile: ProfileLoad; onOpenProfile: () => void }) {
-  return (
-    <main className="page">
-      <header className="home-header">
-        <div>
-          <p className="eyebrow">Food</p>
-          <h1>Today</h1>
-        </div>
-      </header>
-      {profile === null && <div aria-busy="true" />}
-      {profile === 'unavailable' && (
-        <p className="note">Food needs a connection the first time it opens. Try again when you have signal.</p>
-      )}
-      {profile !== null && profile !== 'unavailable' && profile.targets === null && (
-        <section className="card stack">
-          <h2>Food starts with your profile</h2>
-          <p className="muted">Your calorie and macro targets are worked out from it. It takes about two minutes.</p>
-          <button type="button" className="button" onClick={onOpenProfile}>
-            Finish your profile
-          </button>
-        </section>
-      )}
-      {profile !== null && profile !== 'unavailable' && profile.targets !== null && (
-        <>
-          <TargetsCard profile={profile} targets={profile.targets} />
-          <p className="muted">
-            Logging what you eat comes next, with search, barcodes and your usual meals. It will count against these
-            targets.
-          </p>
-        </>
-      )}
-    </main>
   );
 }
 

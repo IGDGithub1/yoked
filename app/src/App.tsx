@@ -19,7 +19,8 @@ import { close as closeGym, open as openGym } from './gym/store';
 import { useRoute } from './lib';
 import { ProgramArea } from './Program';
 import { QuizFlow, startingQuestion } from './Quiz';
-import { FinishProfile, FoodTab, TabBar, YouTab, profileSection, type Tab } from './You';
+import { FinishProfile, TabBar, YouTab, profileSection, type Tab } from './You';
+import { FoodTab } from './food/FoodTab';
 
 type State =
   | { kind: 'loading' }
@@ -287,7 +288,19 @@ function SignedIn({ user: signedIn, onSignedOut }: { user: User; onSignedOut: ()
       />
     );
   } else if (tab === 'food') {
-    screen = <FoodTab profile={profile} onOpenProfile={() => openProfile()} />;
+    screen = (
+      <FoodTab
+        profile={profile}
+        units={user.units === 'metric' ? 'kg' : 'lb'}
+        onOpenProfile={() => openProfile()}
+        onWeightSent={() => {
+          // The profile's weight, and the targets worked out from it, follow the newest weight.
+          getProfile()
+            .then(setProfile)
+            .catch(() => undefined);
+        }}
+      />
+    );
   } else {
     screen = (
       <ProgramArea

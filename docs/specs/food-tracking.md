@@ -1,6 +1,6 @@
 # Food tracking
 
-**Status: approved; batch 1 (the server) built.** Written December 2026; the owner answered the
+**Status: approved; batches 1 (the server) and 2 (the screens) built.** Written December 2026; the owner answered the
 questions on December 19, 2026 (under "Decisions" at the end). It is built once the profile
 (`docs/specs/profile.md`) is done, since its targets come from there. The owner asked for it while
 step 2's checkpoint runs: "I'd like to be able to start
@@ -195,10 +195,64 @@ Answered by the owner, December 19, 2026.
 The owner also changed the principles: food and training are built in tandem, so food work does
 not wait for step 2's checkpoint.
 
+## Before testing
+
+The owner does this on each site before testing food there (noted December 19, 2026):
+
+- [ ] **dev:** add `food.user_agent` to `config.php` (in the site folder, above `public_html`),
+  inside a `'food' => [ ... ]` section, as `config.example.php` shows: an app name, a version
+  and a way to reach the owner, such as `'Yoked/1.0 (an email address)'`. Open Food Facts asks
+  apps that look up barcodes to say who they are. Without it a plain name is sent and scanning
+  still works.
+- [ ] **production:** the same, before food goes live.
+- [ ] Searching needs `anthropic.api_key`, already set on dev for programs.
+
 ## Built
 
-Batch 1, the server, on the branch, December 2026. Where the code differs from the plan above,
-or settles what it left open:
+### Batch 2: the screens
+
+On the branch, December 2026 (`app/src/food/`). Where it differs from the plan above, or settles
+what it left open:
+
+- **The queue came early.** Food changes go on the gym's queue from this batch
+  (`food/store.ts`, `enqueue()` in `gym/store.ts`), so logging works with no signal already. The
+  screen shows the server's day with the phone's changes on top: those still waiting, and those
+  sent since the day was fetched; once they are sent, the day is fetched again. Totals are worked
+  out on the phone the same way as on the server (`food/numbers.ts`). Batch 3 keeps the
+  Playwright tests, the scanner for iPhone, and both phones.
+- **The add panel is open at the top of the day,** as in the first version: logging is the job
+  on this screen. Add food on a meal draws it under that meal instead, with that meal chosen;
+  choosing another meal in the panel does not move it. Never mind (or Done, once something was
+  added) puts it back at the top. The way last used and the usuals' filter outlast the panel.
+- **Which meal at first:** today, by the clock (breakfast before 11, lunch before 4, then
+  dinner); another day, the first of breakfast, lunch and dinner with nothing in it, else snacks.
+- **Usuals:** starred first, then the rest, each with the foods eaten at this meal first. The
+  first eight show, then "Show all"; a filter box once there are more than six. One tap adds a
+  usual at the amount last eaten. Each add says "Added … to Lunch." with **Undo**.
+- **Search** results each show their numbers for the amount chosen, an amount button and
+  **Add**; **Add all** adds the rest. No signal: "Searching needs a signal. Add it by hand, or
+  from your usuals."
+- **Scan** uses the barcode reader built into the browser where there is one (Chrome on
+  Android). Elsewhere, until batch 3 loads a scanner for iPhone, it says the browser cannot scan
+  yet and the number is typed; the number can always be typed. A found food is shown to confirm
+  with its amount, and a guess is labelled as one.
+- **By hand** is one form: a name, a serving (1 serving when left empty), its weight if known,
+  calories, and any of protein, carbs, fibre and fat. Without a name it is a quick add ("Quick
+  add", source `quick`).
+- **A food eaten** shows its name, its amount and its calories, with a star. Tapping it opens
+  how much: ½, 1, 1½ or 2 servings apply in one tap; a number of servings or grams is saved with
+  Save; Remove is there too. There is no swipe to remove.
+- **The rings** show whole numbers: calories in violet, the macros in ink. Past its target a ring
+  is full, and its spoken name says "past the target".
+- **Weight** is a line under the rings, in the person's units. When a new weight reaches the
+  server, the profile is fetched again, since the targets follow it.
+- **Days:** arrows, and "Back to today" on any other day; none after today. A day the phone has
+  never had, opened with no signal, starts empty and says so.
+
+### Batch 1: the server
+
+On the branch, December 2026. Where the code differs from the plan above, or settles what it
+left open:
 
 - **Changes through `POST /api/sync`**, four new kinds beside the gym's (`src/Food/FoodChanges.php`):
   - `food` adds or changes a food eaten: `{ id, at, date, meal, food, amount, unit, source,
