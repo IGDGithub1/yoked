@@ -23,8 +23,8 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   exercise history, "Run it again"), is on dev, with a dev-only preview (a demo account with a
   copy of the owner's program, already under way; see the spec's "Built"). Batch 3, working with
   no signal (the phone's storage and queue, the service worker at `/sw`, the offline tests), is
-  built on the branch and waits for the owner's go-ahead to reach dev. The owner trains on
-  Android and the second user on iPhone; test both.
+  on dev. Next: the owner trains with it on dev, from the program that starts Monday, Dec 21.
+  The owner trains on Android and the second user on iPhone; test both.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
