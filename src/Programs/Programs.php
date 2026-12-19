@@ -246,6 +246,61 @@ final class Programs
     }
 
     /**
+     * Run a program again: a copy with the same sessions and exercises, and new slot ids, started
+     * on $startDate. The program it copies is archived; its logs stay with its own slots, and
+     * "last time" finds them through the exercise. Returns the new program's id.
+     */
+    public function repeat(int $programId, string $startDate): int
+    {
+        return $this->db->tx(function () use ($programId, $startDate): int {
+            $old = $this->db->one('SELECT * FROM programs WHERE id = ? FOR UPDATE', [$programId]);
+            if ($old === null) {
+                throw new \LogicException("No program {$programId}.");
+            }
+            $now = $this->clock->sql();
+            $id = $this->db->insert(
+                "INSERT INTO programs (user_id, status, answers, quiz_version, prompt_version, rationale, created_at, finished_at, updated_at)
+                 VALUES (?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
+                [(int) $old['user_id'], (string) $old['answers'], (int) $old['quiz_version'], (string) $old['prompt_version'],
+                    $old['rationale'], $now, $now, $now],
+            );
+            $sessions = $this->db->all('SELECT * FROM program_sessions WHERE program_id = ? ORDER BY position', [$programId]);
+            foreach ($sessions as $session) {
+                $sessionId = $this->db->insert(
+                    'INSERT INTO program_sessions (program_id, position, code, kind, optional, only_week, name, focus, weekday)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [$id, $session['position'], $session['code'], $session['kind'], $session['optional'], $session['only_week'],
+                        $session['name'], $session['focus'], $session['weekday']],
+                );
+                $this->db->run(
+                    'INSERT INTO program_slots (session_id, position, exercise_id, sets, target_unit, target_min, target_max, rir,
+                        rest_seconds, superset, note, reason)
+                     SELECT ?, position, exercise_id, sets, target_unit, target_min, target_max, rir, rest_seconds, superset, note, reason
+                     FROM program_slots WHERE session_id = ? ORDER BY position',
+                    [$sessionId, (int) $session['id']],
+                );
+            }
+            $this->start($id, $startDate);
+            return $id;
+        });
+    }
+
+    /**
+     * Whether a started program's four weeks are over, in the person's time zone.
+     *
+     * @param array<string, mixed> $program the programs row
+     */
+    public function isOver(array $program, string $timezone): bool
+    {
+        if ($program['start_date'] === null) {
+            return false;
+        }
+        $today = $this->clock->now()->setTimezone(new DateTimeZone($timezone))->format('Y-m-d');
+        $end = (new DateTimeImmutable((string) $program['start_date']))->modify('+' . (7 * WeekScheme::WEEKS) . ' days');
+        return $today >= $end->format('Y-m-d');
+    }
+
+    /**
      * The Monday a program starting "this" or "next" week begins on, in the person's time zone.
      */
     public function startDate(string $week, string $timezone): string
@@ -457,24 +512,30 @@ final class Programs
 
     /**
      * The workout to show for each session in each week: one being done, otherwise the newest
-     * finished. (Two phones working offline could each have started one.)
+     * finished. (Two phones working offline could each have started one.) With its times and how
+     * many sets it has, for the Today card.
      *
-     * @return array<int, array<int, array{id: string, status: string, done_on: string}>>
+     * @return array<int, array<int, array{id: string, status: string, done_on: string, started_at: string|null, finished_at: string|null, sets: int}>>
      */
     private function workouts(int $programId): array
     {
         $rows = $this->db->all(
-            "SELECT client_id, session_id, week, status, done_on FROM workouts WHERE program_id = ?
-             ORDER BY status = 'open', done_on, started_at",
+            "SELECT w.client_id, w.session_id, w.week, w.status, w.done_on, w.started_at, w.finished_at,
+                    (SELECT COUNT(*) FROM workout_sets s WHERE s.workout_id = w.id AND s.removed_at IS NULL) AS sets
+             FROM workouts w WHERE w.program_id = ?
+             ORDER BY w.status = 'open', w.done_on, w.started_at",
             [$programId],
         );
         $out = [];
         foreach ($rows as $row) {
             // Later rows win: open ones come last, then the newest.
             $out[(int) $row['session_id']][(int) $row['week']] = [
-                'id'      => (string) $row['client_id'],
-                'status'  => (string) $row['status'],
-                'done_on' => (string) $row['done_on'],
+                'id'          => (string) $row['client_id'],
+                'status'      => (string) $row['status'],
+                'done_on'     => (string) $row['done_on'],
+                'started_at'  => self::iso($row['started_at']),
+                'finished_at' => self::iso($row['finished_at']),
+                'sets'        => (int) $row['sets'],
             ];
         }
         return $out;

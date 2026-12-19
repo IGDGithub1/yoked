@@ -223,9 +223,21 @@ export type ProgramWeek = {
   deload: boolean;
   /** The Monday the week starts on, once the program has started. */
   starts_on: string | null;
-  days: { session_id: number; date: string | null }[];
+  days: { session_id: number; date: string | null; workout: DayWorkout | null }[];
   /** Each slot this week: cardio days build towards the hardest week, so their targets change too. */
   targets: { slot_id: number; sets: number; min: number; max: number; rir: number | null }[];
+};
+
+/** A session's workout in one week, as the program shows it. */
+export type DayWorkout = {
+  id: string;
+  status: 'open' | 'finished';
+  /** The calendar day it was done on, in the person's time zone. */
+  done_on: string;
+  started_at: string | null;
+  finished_at: string | null;
+  /** Sets logged. */
+  sets: number;
 };
 
 export type Failure = { code: string; message: string; revision: boolean };
@@ -268,6 +280,11 @@ export function startProgram(id: number, week: 'this' | 'next'): Promise<{ progr
   return send<{ program: Program }>('POST', `programs/${id}/start`, { week });
 }
 
+/** Run a program again once its four weeks are over: a copy, started on that Monday. */
+export function repeatProgram(id: number, week: 'this' | 'next'): Promise<{ program: Program }> {
+  return send<{ program: Program }>('POST', `programs/${id}/repeat`, { week });
+}
+
 export type Named = { value: string; label: string };
 
 export type Exercise = {
@@ -288,4 +305,116 @@ export type Exercise = {
 
 export function getExercise(slug: string): Promise<{ exercise: Exercise }> {
   return send<{ exercise: Exercise }>('GET', `exercises/${encodeURIComponent(slug)}`);
+}
+
+// Gym mode. Workouts and sets get their ids on the phone; changes are sent in order with
+// POST /api/sync, and sending one again changes nothing.
+
+/** What a set records, decided on the server from the exercise. */
+export type SetKind = 'weight_reps' | 'band_reps' | 'reps' | 'assist_weight' | 'assist_band' | 'hold' | 'cardio' | 'carry';
+/** What the weight means, for the words next to the number. */
+export type WeightMeans = 'total' | 'plates_added' | 'one_dumbbell' | 'one_kettlebell' | 'per_hand' | 'ball' | 'help' | 'machine';
+export type Band = 'light' | 'medium' | 'heavy' | 'extra_heavy';
+export type WeightUnit = 'lb' | 'kg';
+
+export type SetValues = {
+  weight: number | null;
+  unit: WeightUnit | null;
+  band: Band | null;
+  reps: number | null;
+  seconds: number | null;
+  metres: number | null;
+  /** Reps left in the tank: 0 to 4, where 4 means 4 or more. */
+  rir: number | null;
+};
+
+export type LoggedSet = SetValues & {
+  id: string;
+  workout: string;
+  slot_id: number;
+  /** The set's number within its exercise, from 1. */
+  set: number;
+  logged_at: string;
+  /** Whether it was a best when it was logged. */
+  best: boolean;
+};
+
+export type Workout = {
+  id: string;
+  program_id: number;
+  session_id: number;
+  session_name: string;
+  week: number;
+  done_on: string;
+  status: 'open' | 'finished';
+  /** Finished by the server, 4 hours after its last change. */
+  auto_finished: boolean;
+  started_at: string | null;
+  finished_at: string | null;
+  note: string | null;
+  sets: LoggedSet[];
+};
+
+export type GymExercise = {
+  slug: string;
+  name: string;
+  kind: SetKind;
+  weight: WeightMeans | null;
+  cues: string[];
+  instructions: string[];
+};
+
+export type LastTime = {
+  workout: string;
+  date: string;
+  slot_id: number;
+  sets: SetValues[];
+  /** From this slot, or from the same exercise elsewhere (another session or program). */
+  source: 'slot' | 'exercise';
+};
+
+/** Everything the gym screens need. */
+export type Gym = {
+  today: string;
+  units: WeightUnit;
+  week: number | null;
+  program: Program | null;
+  /** By exercise slug. */
+  exercises: Record<string, GymExercise>;
+  /** By slot id. */
+  last: Record<string, LastTime>;
+  /** By exercise slug: the sets nothing else beats, to judge the next set against. */
+  bests: Record<string, SetValues[]>;
+  open: Workout[];
+};
+
+export type Change =
+  | { type: 'start'; id: string; at: string; session_id: number; week: number; date: string }
+  | ({ type: 'set'; id: string; at: string; workout: string; slot_id: number; set: number; logged_at: string } & SetValues)
+  | { type: 'remove'; id: string; at: string }
+  | { type: 'finish'; id: string; at: string; note?: string | null };
+
+export type ChangeResult = { id: string; status: 'saved' | 'refused'; error?: string };
+
+export function getGym(): Promise<Gym> {
+  return send<Gym>('GET', 'gym');
+}
+
+export function sync(changes: Change[]): Promise<{ results: ChangeResult[] }> {
+  return send<{ results: ChangeResult[] }>('POST', 'sync', { changes });
+}
+
+export function getWorkout(id: string): Promise<{ workout: Workout }> {
+  return send<{ workout: Workout }>('GET', `workouts/${encodeURIComponent(id)}`);
+}
+
+export type History = {
+  exercise: { slug: string; name: string; kind: SetKind; weight: WeightMeans | null };
+  /** The last five workouts with the exercise, newest first. */
+  workouts: { id: string; date: string; session_name: string; sets: LoggedSet[] }[];
+  best: SetValues | null;
+};
+
+export function getHistory(slug: string): Promise<History> {
+  return send<History>('GET', `exercises/${encodeURIComponent(slug)}/history`);
 }

@@ -17,6 +17,9 @@ use Yoked\Quiz\Experience;
  */
 final class WeekScheme
 {
+    /** Every scheme is this many weeks long. */
+    public const int WEEKS = 4;
+
     private const string MORE = 'A little more than last week: a few minutes longer, or one more round.';
     private const string FULL = 'The full session, as written.';
 

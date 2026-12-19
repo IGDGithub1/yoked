@@ -11,6 +11,7 @@ use Exception;
 use PDOException;
 use Yoked\Clock;
 use Yoked\Db\Db;
+use Yoked\Programs\WeekScheme;
 
 /**
  * Applies the changes a phone has queued: start a workout, log or change a set, remove a set,
@@ -32,7 +33,7 @@ final class Sync
     public const int MAX_CHANGES = 200;
     public const int MAX_SET_NUMBER = 20;
     public const int NOTE_LENGTH = 500;
-    public const int WEEKS = 4;
+    public const int WEEKS = WeekScheme::WEEKS;
 
     private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
     private const string TIME = '/^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/';

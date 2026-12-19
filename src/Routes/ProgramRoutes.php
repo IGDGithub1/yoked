@@ -23,6 +23,8 @@ use Yoked\Quiz\Quiz;
  *   GET  /api/programs/{id}           { program }: one of your programs, for polling
  *   POST /api/programs/{id}/revise    { note }: make a revised draft from a draft (202)
  *   POST /api/programs/{id}/start     { week: "this" | "next" }: start a draft on that Monday
+ *   POST /api/programs/{id}/repeat    { week: "this" | "next" }: once its four weeks are over, run
+ *                                     the active program again from that Monday, as a copy
  *
  * Making a program takes a minute or so, longer than a request may run on shared hosting. The
  * POST saves a program that is generating and answers at once; the work carries on after the
@@ -101,6 +103,21 @@ final class ProgramRoutes
             }
             $app->programs->start((int) $program['id'], $app->programs->startDate($week, (string) ($user['timezone'] ?? 'UTC')));
             return Response::json(['program' => $app->programs->output((int) $program['id'])]);
+        });
+
+        $router->post('programs/{id}/repeat', static function (Context $ctx, array $params) use ($app): Response {
+            $user = $app->auth->require($ctx);
+            $program = self::own($app, $ctx, $params);
+            $timezone = (string) ($user['timezone'] ?? 'UTC');
+            if ($program['status'] !== 'active' || !$app->programs->isOver($program, $timezone)) {
+                throw HttpError::badRequest('A program can be run again once its four weeks are over.');
+            }
+            $week = $ctx->request->input('week');
+            if (!in_array($week, ['this', 'next'], true)) {
+                throw HttpError::badRequest('Choose to start this week or next week.');
+            }
+            $id = $app->programs->repeat((int) $program['id'], $app->programs->startDate($week, $timezone));
+            return Response::json(['program' => $app->programs->output($id)], 201);
         });
     }
 

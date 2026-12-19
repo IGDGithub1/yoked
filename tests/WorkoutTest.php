@@ -117,7 +117,8 @@ final class WorkoutTest extends TestCase
         $gym = $this->data($this->browser->get('gym'));
         self::assertSame([$workout], array_column($gym['open'], 'id'));
         $day = $this->data($this->browser->get('programs/current'))['program']['weeks'][0]['days'][0];
-        self::assertSame(['id' => $workout, 'status' => 'open', 'done_on' => '2027-01-04'], $day['workout']);
+        self::assertSame(['id' => $workout, 'status' => 'open', 'done_on' => '2027-01-04', 'started_at' => '2027-01-04T12:00:00.000Z',
+            'finished_at' => null, 'sets' => 1], $day['workout']);
         self::assertNull($this->data($this->browser->get('programs/current'))['program']['weeks'][0]['days'][1]['workout']);
     }
 
@@ -420,6 +421,56 @@ final class WorkoutTest extends TestCase
         self::assertSame([1, 2, 3], array_column($history['workouts'][1]['sets'], 'set'));
         self::assertSame([145, 'lb', 8], [$history['best']['weight'], $history['best']['unit'], $history['best']['reps']]);
         self::assertSame(404, $this->browser->get('exercises/moon-squat/history')->status);
+    }
+
+    public function testAProgramCanBeRunAgainOnceItsFourWeeksAreOver(): void
+    {
+        $this->started();
+        $id = $this->program['id'];
+        $squat = $this->slot(0, 'back-squat');
+        $workout = self::uuid();
+        $this->sync([
+            $this->start($workout, 0),
+            $this->setChange(self::uuid(), $workout, $squat, 1, ['weight' => 80, 'unit' => 'kg', 'reps' => 5]),
+            ['type' => 'finish', 'id' => $workout, 'at' => '2027-01-04T12:00:00.000Z'],
+        ]);
+
+        // Sunday of week 4 is still the program.
+        $this->clock->advance('+27 days');
+        $early = $this->browser->post("programs/{$id}/repeat", ['week' => 'next']);
+        self::assertSame(400, $early->status);
+        self::assertSame('A program can be run again once its four weeks are over.', $this->data($early)['error']);
+
+        $this->clock->advance('+1 day');
+        self::assertSame(400, $this->browser->post("programs/{$id}/repeat", ['week' => 'soon'])->status);
+        $response = $this->browser->post("programs/{$id}/repeat", ['week' => 'this']);
+        self::assertSame(201, $response->status, $response->body);
+        $again = $this->data($response)['program'];
+        self::assertSame(['active', '2027-02-01'], [$again['status'], $again['start_date']]);
+        self::assertNotSame($id, $again['id']);
+        self::assertSame($this->program['rationale'], $again['rationale']);
+        self::assertSame(array_column($this->program['sessions'], 'name'), array_column($again['sessions'], 'name'));
+        $slots = static fn(array $p): array => array_merge(...array_map(static fn(array $s): array => $s['slots'], $p['sessions']));
+        self::assertSame(
+            array_map(static fn(array $s): array => [$s['exercise']['slug'], $s['sets'], $s['target'], $s['superset']], $slots($this->program)),
+            array_map(static fn(array $s): array => [$s['exercise']['slug'], $s['sets'], $s['target'], $s['superset']], $slots($again)),
+        );
+        self::assertSame([], array_intersect(array_column($slots($this->program), 'id'), array_column($slots($again), 'id')), 'new slot ids');
+        self::assertSame('archived', $this->db->value('SELECT status FROM programs WHERE id = ?', [$id]));
+        self::assertSame($again['id'], $this->data($this->browser->get('programs/current'))['program']['id']);
+
+        // The weights carry over: last time comes from the first run, through the exercise.
+        $gym = $this->data($this->browser->get('gym'));
+        self::assertSame(1, $gym['week']);
+        $newSquat = $again['sessions'][0]['slots'][array_search($squat, array_column($this->program['sessions'][0]['slots'], 'id'), true)]['id'];
+        self::assertSame(['exercise', 80], [$gym['last'][(string) $newSquat]['source'], $gym['last'][(string) $newSquat]['sets'][0]['weight']]);
+
+        // Only the active program, and only your own.
+        self::assertSame(400, $this->browser->post("programs/{$id}/repeat", ['week' => 'next'])->status);
+        $this->makeUser('alex@example.com', 'another good passphrase', 'Alex');
+        $other = $this->browser();
+        $other->signIn('alex@example.com', 'another good passphrase');
+        self::assertSame(404, $other->post("programs/{$again['id']}/repeat", ['week' => 'next'])->status);
     }
 
     /** Signed in, with the fixture program started this week. */

@@ -18,6 +18,26 @@ import {
   type Target,
   type User,
 } from './api';
+import {
+  addDays,
+  currentWeek,
+  DAY_NAMES,
+  duration,
+  isoDate,
+  longDate,
+  message,
+  mondayOf,
+  parseDate,
+  target,
+  useFocusOnMount,
+  useRoute,
+  weekNumber,
+  weekRange,
+} from './lib';
+import { YourSets } from './gym/History';
+import { load as loadGym, start as startWorkout, dayWorkout, useGym } from './gym/store';
+import { programDay, Today } from './gym/Today';
+import { WorkoutRoute } from './gym/Workout';
 
 /**
  * Everything about the program once the quiz is done: making it, the draft, and the week,
@@ -28,11 +48,12 @@ import {
  *   #/week/2                 home on another week
  *   #/session/14/week/2      one session, with week 2's sets and effort
  *   #/exercise/back-squat    one exercise
+ *   #/workout/{id}           a workout: the gym screen while it is open, its log once finished
+ *   #/workout/{id}/done      the log just after finishing
  */
 
 const POLL_MS = 4000;
 const NOTE_LENGTH = 500;
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 type Props = {
   user: User;
@@ -53,6 +74,31 @@ export function ProgramArea({ user, quiz, onChangeAnswers, onSignOut }: Props) {
       .catch((e: unknown) => setError(message(e)));
   };
   useEffect(load, []);
+
+  // A started program: fetch the gym data, and fetch both again whenever you come back to the
+  // week, so it shows what was just done.
+  const active = current?.program?.status === 'active';
+  const routeKey = route.join('/');
+  const seen = useRef(routeKey);
+  useEffect(() => {
+    if (active) {
+      void loadGym();
+    }
+  }, [active]);
+  useEffect(() => {
+    if (seen.current === routeKey) {
+      return;
+    }
+    seen.current = routeKey;
+    if (active && (route[0] === undefined || route[0] === 'week')) {
+      void loadGym();
+      getCurrentProgram()
+        .then(setCurrent)
+        .catch(() => {
+          // The copy on screen stays; the next visit tries again.
+        });
+    }
+  }, [routeKey]);
 
   // While a program is being made, ask how it is going every few seconds.
   const generatingId = current?.program?.status === 'generating' ? current.program.id : null;
@@ -105,9 +151,12 @@ export function ProgramArea({ user, quiz, onChangeAnswers, onSignOut }: Props) {
   }
 
   const program = current.program;
-  const [view, id, , weekPart] = route;
+  const [view, id, part, weekPart] = route;
   if (view === 'exercise' && id) {
     return <ExerciseView slug={id} />;
+  }
+  if (view === 'workout' && id && program) {
+    return <WorkoutRoute id={id} fresh={part === 'done'} program={program} />;
   }
   if (view === 'session' && program && id) {
     const session = program.sessions.find((s) => s.id === Number(id));
@@ -180,7 +229,7 @@ function Home({
   } else if (program.status === 'draft') {
     body = <Draft program={program} failure={failure} onChange={onChange} />;
   } else {
-    body = <Active program={program} week={week} />;
+    body = <Active program={program} week={week} onChange={onChange} onNewProgram={onChangeAnswers} />;
   }
 
   return (
@@ -486,8 +535,18 @@ function ReviseSheet({
   );
 }
 
-/** A started program: a week at a time, today marked. */
-function Active({ program, week: chosen }: { program: Program; week: number | null }) {
+/** A started program: what to do today, then a week at a time. */
+function Active({
+  program,
+  week: chosen,
+  onChange,
+  onNewProgram,
+}: {
+  program: Program;
+  week: number | null;
+  onChange: (current: CurrentProgram) => void;
+  onNewProgram: () => void;
+}) {
   const today = isoDate(new Date());
   const current = currentWeek(program, today);
   const number = chosen ?? current;
@@ -500,6 +559,7 @@ function Active({ program, week: chosen }: { program: Program; week: number | nu
 
   return (
     <>
+      <Today program={program} today={today} onChange={onChange} onNewProgram={onNewProgram} />
       <nav className="week-tabs" aria-label="Weeks">
         {program.weeks.map((w) => (
           <a
@@ -520,7 +580,6 @@ function Active({ program, week: chosen }: { program: Program; week: number | nu
           </h2>
           {week.starts_on && <p className="muted small">{weekRange(week.starts_on)}</p>}
         </div>
-        {notStarted && start && <p className="note">Your program starts on {longDate(parseDate(start))}.</p>}
         <p>{week.note}</p>
         {hasCardioDays(program) && <p className="muted small">Cardio days: {week.cardio_note}</p>}
         <SessionList program={program} week={week} today={today} />
@@ -550,8 +609,12 @@ function SessionList({
   today?: string;
   everyWeek?: boolean;
 }) {
+  useGym(); // workouts done on this phone show at once
   const dates = new Map(week?.days.map((d) => [d.session_id, d.date]) ?? []);
   const shown = program.sessions.filter((s) => s.only_week === null || everyWeek || s.only_week === week?.number);
+  const started = program.status === 'active' && week !== null && !everyWeek;
+  // A week that is over: its sessions never done say so, in grey.
+  const over = week?.starts_on != null && today !== undefined && isoDate(addDays(parseDate(week.starts_on), 7)) <= today;
   return (
     <>
       <p className="muted small">{weekSummary(program)}</p>
@@ -559,9 +622,11 @@ function SessionList({
         {shown.map((session) => {
           const date = dates.get(session.id) ?? null;
           const isToday = date !== null && date === today;
+          const workout = started && week ? dayWorkout(program, session.id, week.number) : null;
+          const href = workout ? `#/workout/${workout.id}` : `#/session/${session.id}/week/${session.only_week ?? week?.number ?? 1}`;
           return (
-            <li key={session.id}>
-              <a className="session-link" href={`#/session/${session.id}/week/${session.only_week ?? week?.number ?? 1}`}>
+            <li key={session.id} className={isToday ? 'is-today' : undefined}>
+              <a className="session-link" href={href}>
                 <span className="session-day">
                   {date ? (
                     <>
@@ -582,11 +647,21 @@ function SessionList({
                         {session.only_week === null ? 'Optional' : everyWeek ? `Bonus · week ${session.only_week}` : 'Bonus'}
                       </span>
                     )}
-                    {isToday && <span className="badge badge--inline">Today</span>}
+                    {isToday && <span className="pill pill--inline">Today</span>}
                   </span>
                   <span className="muted small">
                     {session.focus} · about {session.minutes} min
                   </span>
+                  {workout?.status === 'finished' && (
+                    <span className="session-status session-status--done">
+                      <span className="tick-mark" aria-hidden="true">
+                        ✓
+                      </span>
+                      Done {parseDate(workout.done_on).toLocaleDateString(undefined, { weekday: 'long' })}
+                    </span>
+                  )}
+                  {workout?.status === 'open' && <span className="session-status">In progress</span>}
+                  {started && !workout && over && !session.optional && <span className="session-status session-status--missed">Not done</span>}
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›
@@ -640,6 +715,15 @@ function SessionView({ program, session, week: number }: { program: Program; ses
   const easy = !bonus && session.kind === 'cardio' && session.optional;
   const cardioDay = !bonus && session.kind === 'cardio' && !session.optional;
   const eyebrow = easy ? 'Easy cardio' : bonus ? 'Bonus session' : `Session ${session.code}`;
+  // It can be started in its own week, while the program is running.
+  const today = isoDate(new Date());
+  const day = program.status === 'active' ? programDay(program, today) : null;
+  const startable = day?.phase === 'week' && day.week === week.number;
+  const workout = startable ? dayWorkout(program, session.id, week.number) : null;
+  const begin = () => {
+    const id = startWorkout(program, session.id, week.number, today);
+    window.location.hash = `#/workout/${id}`;
+  };
 
   return (
     <main className="page">
@@ -699,6 +783,18 @@ function SessionView({ program, session, week: number }: { program: Program; ses
         </>
       )}
 
+      {startable && workout === null && (
+        <div className="stack">
+          {!easy && <p className="note">Warm up for about 5 minutes first: easy cardio, then a light set of your first exercise.</p>}
+          {week.number === 1 && !easy && (
+            <p className="note">
+              Week 1 finds your weights. Start light. If a set leaves more than 3 reps in the tank, add weight for the next
+              one.
+            </p>
+          )}
+        </div>
+      )}
+
       <ol className="slots">
         {session.slots.map((slot) => {
           const planned = targets.get(slot.id);
@@ -713,6 +809,26 @@ function SessionView({ program, session, week: number }: { program: Program; ses
           );
         })}
       </ol>
+
+      {startable && (
+        <div className="actions">
+          {workout === null && (
+            <button type="button" className="button" onClick={begin}>
+              Start workout
+            </button>
+          )}
+          {workout?.status === 'open' && (
+            <a className="button button--link" href={`#/workout/${workout.id}`}>
+              Carry on
+            </a>
+          )}
+          {workout?.status === 'finished' && (
+            <a className="button button--soft button--link" href={`#/workout/${workout.id}`}>
+              See the log
+            </a>
+          )}
+        </div>
+      )}
     </main>
   );
 }
@@ -809,6 +925,7 @@ function ExerciseView({ slug }: { slug: string }) {
               </div>
             </dl>
           </header>
+          <YourSets slug={exercise.slug} />
           {exercise.cues.length > 0 && (
             <section className="card stack">
               <h2>Form cues</h2>
@@ -837,79 +954,6 @@ function ExerciseView({ slug }: { slug: string }) {
   );
 }
 
-// Routing: the hash, split into parts. A new view starts at the top.
-
-function useRoute(): string[] {
-  const [hash, setHash] = useState(() => window.location.hash);
-  useEffect(() => {
-    const changed = () => {
-      setHash(window.location.hash);
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener('hashchange', changed);
-    return () => window.removeEventListener('hashchange', changed);
-  }, []);
-  return hash
-    .replace(/^#\/?/, '')
-    .split('/')
-    .filter((part) => part !== '')
-    .map(decodeURIComponent);
-}
-
-function useFocusOnMount() {
-  const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-  return ref;
-}
-
-function weekNumber(part: string | undefined, program: Program | null): number {
-  const n = Number(part);
-  const count = program?.weeks.length ?? 4;
-  return Number.isInteger(n) && n >= 1 && n <= count ? n : 1;
-}
-
-/** The week a started program is in today: 1 before it starts, the last one after it ends. */
-function currentWeek(program: Program, today: string): number {
-  if (program.start_date === null) {
-    return 1;
-  }
-  const days = Math.floor((parseDate(today).getTime() - parseDate(program.start_date).getTime()) / 86_400_000);
-  return Math.min(Math.max(Math.floor(days / 7) + 1, 1), program.weeks.length || 1);
-}
-
-// Formatting
-
-function target(t: Target): string {
-  const range = (format: (n: number) => string) =>
-    t.min === t.max ? format(t.max) : `${format(t.min)}–${format(t.max)}`;
-  switch (t.unit) {
-    case 'reps':
-      return range(String);
-    case 'metres':
-      return `${range(String)} m`;
-    case 'seconds':
-      // Long efforts read better in minutes.
-      return t.min >= 120 && t.min % 60 === 0 && t.max % 60 === 0
-        ? `${range((n) => String(n / 60))} min`
-        : `${range(String)} s`;
-  }
-}
-
-function duration(seconds: number): string {
-  const nbsp = '\u00a0';
-  if (seconds < 120) {
-    return `${seconds}${nbsp}s`;
-  }
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  if (rest === 0) {
-    return `${minutes}${nbsp}min`;
-  }
-  return rest === 30 ? `${minutes}½${nbsp}min` : `${minutes}${nbsp}min ${rest}${nbsp}s`;
-}
-
 function summary(quiz: Quiz): string {
   const label = (id: string, value: Answer | undefined) =>
     quiz.questions.find((q) => q.id === id)?.options.find((o) => o.value === value)?.label;
@@ -920,39 +964,4 @@ function summary(quiz: Quiz): string {
   ]
     .filter((part) => part !== undefined)
     .join(' · ');
-}
-
-function message(e: unknown): string {
-  return e instanceof ApiError || e instanceof Error ? e.message : 'Something went wrong. Try again.';
-}
-
-// Dates are calendar days (YYYY-MM-DD) in the person's own time zone.
-
-function parseDate(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
-}
-
-function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-function mondayOf(date: Date): Date {
-  return addDays(date, -((date.getDay() + 6) % 7));
-}
-
-function longDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-}
-
-function weekRange(monday: string): string {
-  const start = parseDate(monday);
-  const end = addDays(start, 6);
-  const format = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  return `${format(start)} to ${format(end)}`;
 }

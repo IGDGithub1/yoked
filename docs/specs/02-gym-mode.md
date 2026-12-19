@@ -279,7 +279,7 @@ Migration `0006_workouts.sql` adds two tables. Nothing existing changes.
 | `POST /api/sync` | Applies queued changes in order and returns each one's result. Every change is checked: the slot must be in the person's own program and in that workout's session, and the numbers must be within the limits |
 | `GET /api/workouts/{id}` | One workout with its sets, for the summary and past workouts |
 | `GET /api/exercises/{slug}/history` | Your recent sets of one exercise |
-| `POST /api/programs/{id}/repeat` | Run a finished program again: a copy, with new slot ids, starting the next Monday |
+| `POST /api/programs/{id}/repeat` | Run a finished program again: a copy, with new slot ids, starting this week or next (see "Built") |
 | `GET /sw.js` | The service worker, through PHP, never cached |
 
 `GET /api/programs/current` also gains, for each session in each week, whether it was done and
@@ -409,3 +409,45 @@ where it differs.
 - **The library change:** a new load type `band` (25 exercises, 11 of them programmable), and
   `assisted` now covers the band-assisted pull-up. The seed file checks that a band exercise
   lists a band, and an assisted one a machine or a band. The ball leg curl is bodyweight.
+
+Batch 2, the screens, December 2026. Checked in a browser at phone sizes (390 and 320 pixels
+wide) against a local server; the beep, the vibration and keeping the screen on need a real
+phone.
+
+- **The app's code** is in `app/src/gym/`: the rules (`rules.ts`, the app's copy of the
+  server's checks, "best yet", the plan of a session's sets, superset turns and the numbers
+  filled in), the store of the gym data and the changes waiting to be sent (`store.ts`), Today,
+  the gym screen with its sheets, the rest strip, the fields, and the exercise's history. Helpers
+  shared with the program screens are in `app/src/lib.ts`.
+- **Changes are sent as they happen,** in batches of up to 200. If sending fails, the app tries
+  again every 30 seconds and when the phone comes back online, and keeps showing what was logged.
+  Until batch 3 the waiting changes are kept in memory only: closing the app before they are
+  sent loses them.
+- **Today's yellow:** the week's row for today has a tint and a "Today" label, not a yellow
+  badge, so the Today card stays the screen's one yellow item.
+- **Today:** a workout in progress says how many exercises are done and how many sets are
+  logged ("2 of 6 exercises · 9 sets logged"). "Next:" gives the date when the next session is in
+  the following week ("Monday, Dec 21"), so it is not read as this week's Monday.
+- **Run it again** asks "This week" or "Next week", as starting a program does, instead of always
+  the next Monday. It is offered once the four weeks are over (the server refuses it before).
+  The copy has the same sessions and slots with new ids, and the old program is archived. The
+  weights carry over because "last time" falls back to the same exercise in an earlier program.
+- **The chips** say "2 in the tank", the words of the program screens, not "2 in reserve".
+  An exercise of one set (a walk) has no rest chip and no "last set".
+- **The back arrow** on the gym screen goes to Today, whose card says **Carry on**.
+- **Reps left** is asked on an exercise's last planned set, for exercises counted in reps, when
+  the week has a target; it starts at the target.
+- **The range hint** shows for targets in reps only. For bands it says to try a heavier band; for
+  assisted exercises, to take less help.
+- **"Best yet" on an exercise's last set** shows in the summary and the log: the screen has
+  already moved to the next exercise.
+- **Skipping** an exercise is kept on the phone, not sent: the summary lists as skipped any
+  exercise with no sets. The progress bar shows a skipped exercise dashed. The rest strip and the
+  skips are not kept if the page is reloaded; the sets are.
+- **A past workout** opens its log from the week. Its note can be changed there with **Save
+  note**, and a set fixed or removed.
+- **The narrowest phones** (320 pixels wide) get the weight and reps steppers one above the
+  other, so a number like 135 is never cut off; the rest strip drops its clock icon there.
+- **`POST /api/programs/{id}/repeat`** takes `week` ("this" or "next") and answers 201 with the
+  new program; 400 before the four weeks are over or for a program that is not active, and 404
+  for someone else's.
