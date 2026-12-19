@@ -87,6 +87,31 @@ the rebuild used it, these changes were made:
 
 The owner reviews the programmable list before programs are generated from it.
 
+## Muscle fixes after the first prompt test (December 2026)
+
+An offline test of the program prompt found muscle data that skewed the weekly volume counts. A
+primary muscle counts a full set toward its group and a secondary one counts half. The
+programmable hinge, squat and lunge exercises and the glute and hamstring isolation exercises
+were checked, and seven rows changed:
+
+- **`glute-bridge` is primary glutes, secondary hamstrings.** It was the other way round: the
+  old app's hand-written row said hamstrings, and the merge with "Butt Lift (Bridge)" kept that.
+  The other bridges and hip thrusts were already primary glutes.
+- **Empty secondary muscles filled in** from the same exercise done with other equipment. All
+  three were hand-written rows with no source: `db-romanian-deadlift` gets glutes and lower back,
+  like the stiff-legged dumbbell and Smith rows; `walking-lunge` gets calves, glutes and
+  hamstrings, like the barbell and bodyweight walking lunges; `bulgarian-split-squat` gets
+  glutes and hamstrings, like the bodyweight one.
+- **The goblet and kettlebell front squats match `front-squat`** (calves, glutes, hamstrings).
+  `goblet-squat` loses `shoulders`, which counted holding the weight as half a shoulder set.
+  `kettlebell-goblet-squat` gains calves and `front-squats-with-two-kettlebells` gains
+  hamstrings.
+
+Unless the person refuses exercises, no group gains or loses a lower limit in any equipment
+setup: with no equipment at all there is still an exercise that is primary glutes
+(`single-leg-glute-bridge`, `glute-kickback`) and one that is primary hamstrings
+(`natural-glute-ham-raise`).
+
 ## Provenance of the original file
 
 Rebuilt offline from git `origin/main` (branch `classic`, commit 3e1da61) into a scratch MySQL
