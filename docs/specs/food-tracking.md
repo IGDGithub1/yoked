@@ -1,7 +1,9 @@
 # Food tracking
 
-**Status: draft, waiting on the owner's answers** to the questions at the end. Written December
-2026. The owner asked for it while step 2's checkpoint runs: "I'd like to be able to start
+**Status: approved, after the profile.** Written December 2026; the owner answered the questions
+on December 19, 2026 (under "Decisions" at the end). It is built once the profile
+(`docs/specs/profile.md`) is done, since its targets come from there. The owner asked for it while
+step 2's checkpoint runs: "I'd like to be able to start
 nutrition tracking in this first version. Meal prep and shopping lists can wait for future
 versions, but a way to track calories and macros." It is built from the first version's food
 log (the `classic` branch), which worked well.
@@ -17,16 +19,9 @@ typing what they ate in their own words, or by scanning its barcode.
 - *Did the numbers look right for what you ate?*
 - *What would you change?*
 
-**Training still comes first** (`docs/PRINCIPLES.md`: "Food, buddies and everything else wait
-until training works for real people"). The owner chose to start food now, while step 2's
-checkpoint runs, so:
-- anything the owner finds while training on step 2 is fixed before food work continues;
-- food never touches the gym screen, and the gym screen keeps working with no signal;
-- step 3 ("It adapts") starts on its own checkpoint, as planned.
-
-If the owner approves this spec, `docs/PRINCIPLES.md` gets a Food row in "The plan", and
-`CLAUDE.md` notes that the food model ports from `classic` (the one exception, with the
-exercise seed, to "nothing carries over").
+**Food and training are built in tandem** (`docs/PRINCIPLES.md`, changed at the owner's request):
+when training waits on the users, work moves to food. What the owner finds while training is still
+fixed first, and food never touches the gym screen.
 
 ## In and out
 
@@ -76,27 +71,14 @@ Left behind, because they belonged to the meal plans:
 
 ### 1. Where it lives
 
-A bar at the bottom of the app with two tabs, **Training** and **Food**. It is hidden on the gym
-screen, in the quiz and on sign-in, so those keep the whole screen.
+The **Food** tab of the bottom bar (icons with labels: Training, Food, You), described in the
+profile spec. It is hidden on the gym screen, in the questions and on sign-in.
 
-### 2. Setting targets (once)
+### 2. Targets
 
-The first time Food opens, one short screen, "About you", asks what the targets need. None of it
-goes into the training quiz, which stays at its 14 questions.
-- **For the calorie formula: male, female, or prefer not to say.** The screen says that this is
-  the only reason it asks.
-- **Year of birth.**
-- **Height** (feet and inches, or centimetres, by the account's units).
-- **Weight** (lb or kg, by the account's units).
-- **Outside the gym, how much do you move?** Mostly sitting / On my feet some of the day / On my
-  feet most of the day, or physical work.
-- **What do you want your weight to do?** Lose / Lose slowly / Keep / Gain slowly. Filled in from
-  the training goal: Lose weight → Lose, Tone up → Lose slowly, Build muscle → Gain slowly, the
-  rest → Keep.
-
-Code works the targets out (below) and shows them with one line on how. **Change** lets the
-person set any of the four by hand; **Work them out again** goes back to the formula. Claude is
-not involved: targets have a right answer for a formula, so they are rules in code.
+They come from the profile: worked out by code, or the person's own numbers
+(`docs/specs/profile.md`, "Targets"). If the profile is not done, Food asks for it before its
+first day. The You tab shows how the targets were worked out, and changes them.
 
 ### 3. The day
 
@@ -132,25 +114,6 @@ changed or removed gets its own id on the phone, waits there, and is sent once. 
 and changing amounts work with no signal. Search and scan need it, and say so: "Searching needs
 a signal. Add it by hand, or from your usuals."
 
-## Targets (the rules)
-
-All in `src/Food/Targets.php`, each tested with known people.
-
-- **Resting calories** (Mifflin–St Jeor): 10 × weight in kg + 6.25 × height in cm − 5 × age,
-  then + 5 for male, − 161 for female, − 78 for prefer not to say (halfway).
-- **Daily calories** = resting × activity. Activity starts at 1.2 for mostly sitting, 1.3 on
-  their feet some of the day, 1.45 most of the day; each training day a week in their program
-  adds 0.05 (4 days: + 0.2).
-- **The weight goal:** Lose − 20 %, Lose slowly − 10 %, Keep 0, Gain slowly + 10 %. Never below
-  resting calories.
-- **Protein:** 2.0 g per kg when losing, 1.8 otherwise, of a reference weight: their weight, or
-  the weight at a BMI of 27 for their height if that is lower, so a high body weight does not ask
-  for more protein than anyone needs.
-- **Fat:** 30 % of calories, and at least 0.6 g per kg of the reference weight.
-- **Carbs:** what is left.
-- Calories round to the nearest 10, grams to the nearest 5.
-- **A new weight** works calculated targets out again; targets set by hand stay as they are.
-
 ## Finding foods (the rules)
 
 - **Search** sends the typed text to Claude (`claude-opus-5-5`, effort low: it is recall, not
@@ -169,17 +132,14 @@ All in `src/Food/Targets.php`, each tested with known people.
 
 ## Data
 
-One migration (`0007_food.sql`), additive:
+One migration, additive, after the profile's (which adds `body_weights`):
 
-- `food_profiles`: one row per person: sex for the formula, birth year, height, movement, weight
-  goal, and the four targets with whether each was calculated or set by hand.
 - `food_entries`: one row per food eaten: person, local date, meal, a client id (made on the
   phone, unique, so a retry changes nothing), name, serving text, serving grams, the numbers for
   one serving, the amount in servings, source (search, barcode, usual, hand, quick) and its
   reference (a barcode), times. The day's totals are summed, never stored.
 - `food_favourites`: person, name, serving, numbers. Usuals come from `food_entries`.
 - `food_barcodes`: the shared cache, per 100 g.
-- `body_weights`: person, local date, kilograms. Step 3 reads it too.
 
 Dates are the person's local dates (their `timezone`); times are UTC, as everywhere.
 
@@ -189,14 +149,11 @@ Dates are the person's local dates (their `timezone`); times are UTC, as everywh
 - `GET /api/food/usuals` — recent foods and favourites.
 - `POST /api/food/search` — `{query}` → foods to add. Not queued: it needs a signal.
 - `GET /api/food/barcode/{code}` — the food for a barcode.
-- `PUT /api/food/profile` — "About you"; returns the targets. `PUT /api/food/targets` sets them
-  by hand, or back to calculated.
 - Changes to entries, favourites and weights go through `POST /api/sync`, as sets do, so they
   queue offline.
 
 ## Testing
 
-- Targets: worked examples for each sex option, each goal, the floor, and the BMI-27 reference.
 - Every endpoint through `TestClient`; search and barcode with the fakes, including a bad reply
   from Claude, an unknown barcode, and the rate limit.
 - Sync: food changes sent twice change nothing; someone else's entry cannot be changed.
@@ -213,33 +170,27 @@ per person; usuals and barcodes cost nothing, and most logging is usuals after t
 
 ## Build order
 
-1. **Server:** the migration, targets, the day, entries through sync, favourites and usuals,
-   search, barcodes, weights; tests.
-2. **Screens:** the tab bar, "About you" and targets, the day with its rings, the add panel with
-   its four ways, amounts, other days, weight.
+1. **Server:** the migration, the day, entries and weights through sync, favourites and usuals,
+   search, barcodes; tests.
+2. **Screens:** the Food tab, the day with its rings, the add panel with its four ways, amounts,
+   other days, weight.
 3. **No signal and both phones:** the queue for food, scanning on iPhone, the Playwright tests,
    then onto dev for the owner.
 
-## Questions for the owner
+## Decisions
 
-1. **Targets.** Worked out by code from the short "About you" screen above, and editable. Or
-   would you rather type your own and skip the questions? *Recommended: worked out, editable.*
-2. **Carbs: total or net?** The first version counted net carbs (total minus fibre), from its keto
-   roots. Total is what US labels lead with and what most trackers count. *Recommended: total,
-   with fibre shown underneath; net could be a setting later.*
-3. **Search by Claude,** as in the first version, at about 1 cent a search on Opus 5.5? The
-   alternative is the USDA's free database: exact for plain foods, but it cannot read "chicken
-   and rice" as two foods, and its names are clumsy ("Chicken, broilers or fryers, breast, meat
-   only, cooked, roasted"). *Recommended: Claude. Once you have tried it on dev, a cheaper model
-   could be compared by hand.*
-4. **Scanning on iPhone.** Android's Chrome reads barcodes itself; iPhone's Safari cannot. Either
-   the iPhone loads a scanner when it is first needed (about 1 MB, once, then kept), or iPhone
-   users type the number. *Recommended: load the scanner, so both phones scan.*
-5. **Without signal.** Food logging uses the gym's queue, so everything but search and scan works
-   offline. Or keep food online-only for now, which is simpler. *Recommended: the queue; it is
-   already built and tested.*
-6. **Weight.** A weight line on the food screen, one a day, with calculated targets following it.
-   *Recommended: yes; step 3 will want the trend.*
-7. **The tab bar,** Training and Food, hidden on the gym screen. *Recommended: yes.*
-8. **Meals:** Breakfast, Lunch, Dinner and Snacks, with usuals (recent and starred) first in the
-   add panel. *Recommended: yes.*
+Answered by the owner, December 19, 2026.
+
+1. **Targets** come from a profile asked when someone joins, with weight now, target weight,
+   macro goals and dietary restrictions: groundwork for the food side as it grows. It has its own
+   spec, `docs/specs/profile.md`, built first.
+2. **Carbs:** total, with fibre shown.
+3. **Search:** by Claude, as in the first version.
+4. **Scanning on iPhone:** load the scanner when it is first needed.
+5. **No signal:** food uses the gym's queue; search and scan need a signal.
+6. **Weight:** one a day, with worked-out targets following it.
+7. **The bar uses icons,** leaving room for more tabs later.
+8. **Meals:** Breakfast, Lunch, Dinner and Snacks, with usuals first.
+
+The owner also changed the principles: food and training are built in tandem, so food work does
+not wait for step 2's checkpoint.

@@ -6,14 +6,18 @@ first version (kept on the `classic` branch). When a decision is unclear, come b
 ## What the app is
 
 A training coach that writes you a program, walks you through it in the gym, and adjusts it from
-what you actually did. Training comes first. Food, buddies and everything else wait until training
-works for real people.
+what you actually did, with a food log beside it for calories and macros. Training and food are
+two tracks, built in tandem: when training waits on the users (a checkpoint, a test run), work
+moves to food, and back. Buddies and everything else wait until both work for real people.
+*(Changed December 2026, at the owner's request. Until then food waited for training.)*
 
 ## The rules
 
 **1. Deep before wide.** Build one step, put it in front of both users, fix what they find, then
-start the next step. No step starts while the one before it is shaky. *(Last time: 100k lines in
-six days, with the buddy and social code bigger than the logging code.)*
+start the next step. No step starts while the one before it is shaky. This holds within each
+track; and what the users find in either track is fixed before new work on the other continues.
+*(Last time: 100k lines in six days, with the buddy and social code bigger than the logging
+code.)*
 
 **2. Rules in code, judgment in Claude.** Code owns anything with a right answer: dates and
 schedules, weight math and unit conversion, progression, volume limits, equipment checks, time
@@ -41,8 +45,11 @@ and you could not look ahead in the week.)*
 **7. The gym screen is sacred** (step 2 onward). One hand, big targets, readable at arm's length,
 works with no signal, never loses a set.
 
-**8. Short and respectful of time.** The onboarding quiz is 12 to 15 questions. Every question
-must change the program; if it does not, cut it. *(Last time: 56 questions.)*
+**8. Short and respectful of time.** The training quiz is 12 to 15 questions, and every one
+must change the program; if it does not, cut it. The profile (body, goals, food) is a separate,
+short set of questions asked once; a profile question may be groundwork for a planned feature,
+but only when the owner asks for it, and what is not needed yet can be skipped. *(Last time: 56
+questions.)*
 
 **9. Separate places for separate jobs.** Tests run against a throwaway local database. Dev is
 its own site and database. Production is deployed by hand. Nothing in tests or local development
@@ -68,6 +75,14 @@ GitHub environment secrets.
 | 2 | Gym mode | Today's checklist, set-by-set logging pre-filled from the plan, last time's numbers, rest timer, lb/kg, offline safety. Week 1 doubles as calibration | Both users train with it for two weeks |
 | 3 | It adapts | Code progresses weights from the logs (double progression), a short weekly check-in, and a weekly Claude review that makes small edits with reasons | A full block run with adjustments that make sense |
 | 4 | Coach | Chat with Claude that can make the same small edits, and a "swap this" button that asks why | Both users prefer asking the app to editing by hand |
-| Later | | Food as a recipe book, lighter buddy features, more users | |
+| Later | | Lighter buddy features, more users | |
+
+Food runs beside it, in tandem:
+
+| Step | Name | What it delivers | Checkpoint |
+|---|---|---|---|
+| P | Your profile | Questions asked once when someone joins (body, weight goal, macros, diet), editable later; groundwork for both tracks | The owner fills it in and the targets look right |
+| F1 | Track food | Calories, protein, carbs and fat for the day against targets: search in your own words, barcodes, usuals, by hand; weight; works with no signal | Both users log their food for two weeks |
+| F2 | Later | Meal prep, recipes and shopping lists | |
 
 The model is Claude Opus 5.5 (`claude-opus-5-5`) unless there is a measured reason to change it.

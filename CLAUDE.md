@@ -1,8 +1,10 @@
 # Yoked
 
 A training coach: a short quiz, a program written by Claude, a gym screen for logging, and a
-program that adapts from what you did. This is a rebuild; the first version is on the `classic`
-branch for reference only. Nothing from it carries over except the exercise seed.
+program that adapts from what you did; and beside it, a food log for calories and macros. This is
+a rebuild; the first version is on the `classic` branch for reference only. Nothing from it
+carries over except the exercise seed and, at the owner's request, the design of its food log
+(rewritten to this codebase's rules; see `docs/specs/food-tracking.md`).
 
 Read `docs/PRINCIPLES.md` before changing anything substantial. The current step's spec lives in
 `docs/specs/`. Deploys are in `docs/DEPLOY.md`.
@@ -27,6 +29,10 @@ Read `docs/PRINCIPLES.md` before changing anything substantial. The current step
   machine and cable work goes all out for muscle and tone; quieter screens, with detail behind
   sheets). Next: the owner trains with it on dev, from the program that starts Monday, Dec 21.
   The owner trains on Android and the second user on iPhone; test both.
+- Food runs in tandem with training (`docs/PRINCIPLES.md`, "The plan"): when training waits on
+  the users, work moves to food. Next there: the profile (`docs/specs/profile.md`, a draft with
+  questions for the owner), then food tracking (`docs/specs/food-tracking.md`, approved). What
+  the owner finds while training is fixed first.
 - The look is chosen: `docs/DESIGN.md`. Use its tokens from `app/src/styles.css`; follow its
   rules for yellow. The app icon is the Yolk; its files come from `app/scripts/icons.mjs`. The
   first version's look is not to be reused.
