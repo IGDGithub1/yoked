@@ -61,6 +61,9 @@ final class WorkoutTest extends TestCase
         self::assertNotSame([], $exercises['back-squat']['cues'], 'cues are there for training offline');
         self::assertNotSame([], $exercises['back-squat']['instructions']);
         self::assertSame('Back Squat', $exercises['back-squat']['name']);
+        // The warm-up machine's steps too, for its sheet with no signal.
+        self::assertSame('rower', $gym['program']['sessions'][0]['warm_up']['slug']);
+        self::assertNotSame([], $exercises['rower']['instructions']);
 
         // The week moves on with the calendar, and ends after four.
         $this->clock->advance('+7 days');

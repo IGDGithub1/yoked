@@ -218,6 +218,9 @@ final class ProgramTest extends TestCase
         self::assertSame([false, false, false, false], array_column($sessions, 'optional'));
         // A cardio day gets the warm-up: 5 + 1.5 to set up + 30 minutes of rowing.
         self::assertSame(35, $sessions[1]['minutes']);
+        // On the machine it uses; the full-body sessions on the rower.
+        self::assertSame(['rower', 'rower', 'rower', 'upright-bike'], array_map(static fn(array $s): string => $s['warm_up']['slug'], $sessions));
+        self::assertSame(['slug' => 'upright-bike', 'name' => 'Upright Bike'], $sessions[3]['warm_up']);
 
         // The steady row builds to its full length in week 3 and eases off in week 4.
         $row = $sessions[1]['slots'][0]['id'];
@@ -291,9 +294,47 @@ final class ProgramTest extends TestCase
         // A cardio bonus gets one, as the checks counted it: 5 + 1.5 + 6 x 40 s + 5 x 90 s = 18
         // minutes, about 20 (13, about 15, without it).
         self::assertSame(20, $bonus['minutes']);
+        self::assertNull($easy['warm_up']);
+        self::assertSame(['slug' => 'rower', 'name' => 'Rowing Machine'], $bonus['warm_up']);
         // The lighter week leaves the easy rounds as written.
         $sets = static fn(array $week): int => array_column($week['targets'], null, 'slot_id')[$easy['slots'][0]['id']]['sets'];
         self::assertSame([6, 6, 6, 6], array_map($sets, $output['weeks']));
+    }
+
+    public function testEachSessionWarmsUpOnAMachineThePersonHas(): void
+    {
+        $browser = $this->signedIn();
+        $warmUps = function (array $answers, ?array $draft = null) use ($browser): array {
+            $browser->put('quiz', ['answers' => F::answers($answers)]);
+            $this->claude->queue(FakeClaude::json($draft ?? F::program()));
+            $browser->post('programs');
+            $current = $this->data($browser->get('programs/current'));
+            self::assertNull($current['failure'], (string) json_encode($current['failure']));
+            $program = $current['program'];
+            return array_map(static fn(array $s): ?string => $s['warm_up']['slug'] ?? null, $program['sessions']);
+        };
+
+        // Full-body days: the rower first, then the elliptical.
+        self::assertSame(['rower', 'rower', 'rower'], $warmUps([]));
+        $noRower = array_values(array_diff(F::answers()['equipment'], ['rower']));
+        self::assertSame(['elliptical', 'elliptical', 'elliptical'], $warmUps(['equipment' => $noRower]));
+
+        // A day that is mostly legs: the bike.
+        $draft = F::program();
+        $draft['sessions'][1]['exercises'] = [
+            F::slot('bird-dog', 1, 6, 8, 3, 30),
+            F::slot('leg-press', 3, 10, 12, 2, 120),
+            F::slot('machine-hip-thrust', 3, 8, 12, 2, 90),
+            F::slot('lying-leg-curls', 3, 10, 12, 1, 60),
+            F::slot('incline-db-press', 3, 8, 12, 2, 90),
+            F::slot('lat-pulldown', 3, 8, 12, 2, 90),
+            F::slot('standing-calf-raise', 2, 10, 15, 1, 60),
+        ];
+        self::assertSame(['rower', 'upright-bike', 'rower'], $warmUps([], $draft));
+
+        // No cardio machine: none named (the app says a brisk walk).
+        $machines = ['treadmill', 'upright_bike', 'recumbent_bike', 'rower', 'elliptical', 'stair_machine'];
+        self::assertSame([null, null, null], $warmUps(['equipment' => array_values(array_diff(F::answers()['equipment'], $machines))]));
     }
 
     public function testABrokenProgramGetsOneRepairRound(): void

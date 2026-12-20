@@ -350,6 +350,11 @@ export type ProgramSession = {
   /** ISO day: 1 is Monday. */
   weekday: number;
   minutes: number;
+  /**
+   * The cardio machine to warm up on, picked by code from the person's equipment. Null for easy
+   * cardio (it is its own warm-up) or when they have no machine (a brisk walk).
+   */
+  warm_up: { slug: string; name: string } | null;
   slots: ProgramSlot[];
 };
 

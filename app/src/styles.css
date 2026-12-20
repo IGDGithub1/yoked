@@ -851,6 +851,12 @@ header h1:focus {
   background: transparent;
 }
 
+/* Its machine opens how to use it, in the row's own size. */
+.slot--warm-up .slot-name {
+  font-family: inherit;
+  font-size: inherit;
+}
+
 .slot-title {
   font-weight: 700;
 }

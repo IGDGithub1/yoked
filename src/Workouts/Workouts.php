@@ -84,7 +84,8 @@ final class Workouts
             [(int) $programId],
         );
         $exerciseIds = array_values(array_unique(array_map(static fn(array $s): int => (int) $s['exercise_id'], $slots)));
-        $exercises = $this->exercises($exerciseIds);
+        // The warm-up machines too, so how to use one opens with no signal.
+        $exercises = $this->exercises(array_values(array_unique([...$exerciseIds, ...$this->warmUpIds($program)])));
         $history = $this->sets($userId, $exerciseIds);
 
         // Last time: the newest finished workout with this slot, otherwise with this exercise.
@@ -197,6 +198,32 @@ final class Workouts
         $days = (int) (new DateTimeImmutable($startDate))->diff(new DateTimeImmutable($date))->days;
         $week = intdiv($days, 7) + 1;
         return $week <= Sync::WEEKS ? $week : null;
+    }
+
+    /**
+     * The library ids of the program's warm-up machines.
+     *
+     * @param array<string, mixed> $program
+     * @return list<int>
+     */
+    private function warmUpIds(array $program): array
+    {
+        $slugs = [];
+        foreach (is_array($program['sessions'] ?? null) ? $program['sessions'] : [] as $session) {
+            $slug = is_array($session) && is_array($session['warm_up'] ?? null) ? ($session['warm_up']['slug'] ?? null) : null;
+            if (is_string($slug)) {
+                $slugs[$slug] = true;
+            }
+        }
+        if ($slugs === []) {
+            return [];
+        }
+        $slugs = array_keys($slugs);
+        $ids = $this->db->all(
+            'SELECT id FROM exercises WHERE slug IN (' . implode(',', array_fill(0, count($slugs), '?')) . ')',
+            $slugs,
+        );
+        return array_map(static fn(array $r): int => (int) $r['id'], $ids);
     }
 
     /**

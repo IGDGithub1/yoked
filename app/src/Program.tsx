@@ -679,7 +679,7 @@ function hasCardioDays(program: Program): boolean {
 function SessionView({ program, session, week: number }: { program: Program; session: ProgramSession; week: number }) {
   const week = program.weeks[number - 1] ?? program.weeks[0];
   const heading = useFocusOnMount();
-  const [sheet, setSheet] = useState<{ kind: 'week' } | { kind: 'exercise'; slot: ProgramSlot } | null>(null);
+  const [sheet, setSheet] = useState<{ kind: 'week' } | { kind: 'exercise'; slot: ProgramSlot } | { kind: 'warm-up' } | null>(null);
   if (!week) {
     return null;
   }
@@ -746,12 +746,7 @@ function SessionView({ program, session, week: number }: { program: Program; ses
       )}
 
       <ol className="slots">
-        {!easy && (
-          <li className="slot slot--warm-up">
-            <span className="slot-title">Warm-up · about 5 min</span>
-            <p className="muted small">Easy cardio, then a light set of your first exercise.</p>
-          </li>
-        )}
+        {!easy && <WarmUpRow machine={session.warm_up} cardio={session.kind === 'cardio'} onOpen={() => setSheet({ kind: 'warm-up' })} />}
         {session.slots.map((slot) => {
           const planned = targets.get(slot.id);
           return (
@@ -791,6 +786,14 @@ function SessionView({ program, session, week: number }: { program: Program; ses
       )}
       {sheet?.kind === 'exercise' && (
         <ExerciseSheet slug={sheet.slot.exercise.slug} name={sheet.slot.exercise.name} note={sheet.slot.note} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.kind === 'warm-up' && session.warm_up && (
+        <ExerciseSheet
+          slug={session.warm_up.slug}
+          name={session.warm_up.name}
+          note="Five minutes at an easy pace, a little quicker in the last minute."
+          onClose={() => setSheet(null)}
+        />
       )}
     </main>
   );
@@ -854,6 +857,37 @@ function WeekSheet({
 }
 
 /** An exercise: what to do, and why it is here. How it is done is in a sheet. */
+/**
+ * The warm-up opens every session but easy cardio: five minutes on a machine the person has, picked
+ * by code, which opens how to use it.
+ */
+function WarmUpRow({ machine, cardio, onOpen }: { machine: ProgramSession['warm_up']; cardio: boolean; onOpen: () => void }) {
+  const then = cardio ? 'then into the session.' : 'then a light set of your first exercise.';
+  return (
+    <li className="slot slot--warm-up">
+      {machine ? (
+        <>
+          <div className="slot-head">
+            <span className="slot-title">
+              Warm-up ·{' '}
+              <button type="button" className="slot-name" onClick={onOpen}>
+                {machine.name}
+                <span className="visually-hidden">: how to use it</span>
+              </button>
+            </span>
+          </div>
+          <p className="muted small">5 min at an easy pace, {then}</p>
+        </>
+      ) : (
+        <>
+          <span className="slot-title">Warm-up · about 5 min</span>
+          <p className="muted small">A brisk walk or marching on the spot, {then}</p>
+        </>
+      )}
+    </li>
+  );
+}
+
 function SlotRow({ slot, sets, target: goal, onOpen }: { slot: ProgramSlot; sets: number; target: Target; onOpen: () => void }) {
   return (
     <li className={slot.superset ? 'slot slot--superset' : 'slot'}>

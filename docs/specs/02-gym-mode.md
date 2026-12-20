@@ -568,7 +568,7 @@ after that review, December 2026; where it differs from the batch 2 notes above,
 - **The week line:** "Week 2: Build" with its dates and an ⓘ replaces the note boxes on the
   session and home screens. It opens a sheet with the week's note, week 1's tip, what the effort
   words mean, and on the home screen what the week holds and "Missed a day?".
-- **The session screen** starts with a warm-up row. Each exercise is a compact card: its name,
+- **The session screen** starts with a warm-up row (see "The warm-up machine" below). Each exercise is a compact card: its name,
   sets and reps (with "per side" when its note says so), and the coach's reason, kept because it
   explains the choice and the order. Tapping the name opens a sheet with the note, the effort,
   the form cues and the steps, and a link to the exercise's own page.
@@ -580,3 +580,28 @@ after that review, December 2026; where it differs from the batch 2 notes above,
 - **No "Also this week"** on the home screen: it repeated the week list below it. Any session
   starts from the week list, where one from earlier in the week, not done, says "Not done yet"
   ("Not done" once its week is over). The owner chose this after seeing the round above.
+
+### The warm-up machine
+
+The owner asked, on December 20, for the warm-up to name a machine rather than say "easy
+cardio". Code picks it (`src/Programs/WarmUp.php`), so a program already under way gets one with
+no new program and no call to Claude:
+
+- **From the person's own machines,** as ticked in the answers the program was made from:
+  treadmill, upright or recumbent bike, rower, elliptical, stair climber.
+- **A cardio day** warms up easy on the machine it uses. One with no machine (a run, ropes, a
+  pool) gets a brisk walk.
+- **A lifting day that is mostly legs** (at least two in three of the exercises that work one
+  half, by main muscle; core and cardio count for neither) warms up on a bike, which loosens the
+  knees and hips without impact: upright bike, recumbent bike, elliptical, rower, treadmill,
+  stair climber, the first the person has.
+- **Any other lifting day** warms up on the rower, which works the back and shoulders as well as
+  the legs: rower, elliptical, treadmill, upright bike, recumbent bike, stair climber.
+- **No machine at all:** "A brisk walk or marching on the spot".
+
+Each session in the program carries it as `warm_up` (`{slug, name}`, or null for easy cardio
+and with no machine). The row reads "Warm-up · Rowing Machine" and "5 min at an easy pace, then
+a light set of your first exercise" ("then into the session" on a cardio day). The machine's
+name opens the same sheet as an exercise, with how to set it up and use it; the gym data carries
+the machines' steps, so the sheet opens with no signal. The time is unchanged: 5 minutes
+(`Rules::WARM_UP_SECONDS`), and the prompt still tells Claude not to list warm-up exercises.

@@ -11,6 +11,7 @@ use Yoked\Db\Db;
 use Yoked\Exercises\Category;
 use Yoked\Exercises\Equipment;
 use Yoked\Exercises\LoadType;
+use Yoked\Exercises\Muscle;
 use Yoked\Exercises\Pattern;
 use Yoked\Quiz\DayRule;
 use Yoked\Quiz\Experience;
@@ -381,6 +382,8 @@ final class Programs
         $experience = Experience::tryFrom((string) ($answers['experience'] ?? '')) ?? Experience::Beginner;
         $goal = Goal::tryFrom((string) ($answers['goal'] ?? ''));
         $start = $row['start_date'] === null ? null : new DateTimeImmutable((string) $row['start_date'], new DateTimeZone('UTC'));
+        $have = self::known($answers['equipment'] ?? null);
+        $machines = $this->warmUpMachines();
 
         $sessions = [];
         /** @var array<int, array{category: Category, pattern: Pattern, load: LoadType, equipment: list<Equipment>}> $kinds */
@@ -422,6 +425,14 @@ final class Programs
             }
             // Easy cardio is its own warm-up; everything else gets one, a cardio bonus included.
             $easy = $session['kind'] === 'cardio' && $session['optional'] && $session['only_week'] === null;
+            $machine = $easy ? null : WarmUp::machine($have, $session['kind'] === 'cardio', array_map(
+                static fn(array $s): array => [
+                    'slug'   => (string) $s['slug'],
+                    // A finisher such as rope jumping says nothing about what the day trains.
+                    'muscle' => $s['category'] === 'cardio' ? null : Muscle::tryFrom((string) $s['primary_muscle']),
+                ],
+                $session['slots'],
+            ));
             $sessions[] = [
                 'id'        => $session['id'],
                 'code'      => $session['code'],
@@ -432,6 +443,8 @@ final class Programs
                 'focus'     => $session['focus'],
                 'weekday'   => $session['weekday'],
                 'minutes'   => Estimate::minutes(Estimate::seconds($estimate, warmUp: !$easy)),
+                // The machine for the warm-up; null for easy cardio (none) or with no machine (a brisk walk).
+                'warm_up'   => $machine !== null && isset($machines[$machine]) ? ['slug' => $machine, 'name' => $machines[$machine]] : null,
                 'slots'     => $slots,
             ];
         }
@@ -519,7 +532,7 @@ final class Programs
     {
         $sessions = $this->db->all('SELECT * FROM program_sessions WHERE program_id = ? ORDER BY position', [$programId]);
         $slots = $this->db->all(
-            'SELECT sl.*, e.slug, e.name AS exercise_name, e.category, e.pattern, e.load_type, e.equipment
+            'SELECT sl.*, e.slug, e.name AS exercise_name, e.category, e.pattern, e.load_type, e.equipment, e.primary_muscle
              FROM program_slots sl
              JOIN program_sessions se ON se.id = sl.session_id
              JOIN exercises e ON e.id = sl.exercise_id
@@ -545,13 +558,41 @@ final class Programs
     }
 
     /**
-     * An exercise's equipment from its JSON column. Anything the app no longer knows is left out.
+     * The warm-up machines' names, by slug, as the library has them.
+     *
+     * @return array<string, string>
+     */
+    private function warmUpMachines(): array
+    {
+        $slugs = array_keys(WarmUp::MACHINES);
+        $rows = $this->db->all(
+            'SELECT slug, name FROM exercises WHERE slug IN (' . implode(',', array_fill(0, count($slugs), '?')) . ')',
+            $slugs,
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row['slug']] = (string) $row['name'];
+        }
+        return $out;
+    }
+
+    /**
+     * An exercise's equipment from its JSON column.
      *
      * @return list<Equipment>
      */
     private static function equipment(string $json): array
     {
-        $values = json_decode($json, true);
+        return self::known(json_decode($json, true));
+    }
+
+    /**
+     * Equipment from a list of values, such as the answers'. Anything the app no longer knows is left out.
+     *
+     * @return list<Equipment>
+     */
+    private static function known(mixed $values): array
+    {
         if (!is_array($values)) {
             return [];
         }
