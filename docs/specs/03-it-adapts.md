@@ -1,8 +1,9 @@
 # Step 3: It adapts
 
-**Status: draft, for the owner's review.** Written December 19, 2026, before the owner's first
-week of training with gym mode. The open questions are at the end, under "Questions", each with
-a suggestion. Building waits for the owner's answers, and for step 2's checkpoint (see question 1).
+**Status: approved, not started.** Written December 19, 2026, before the owner's first week of
+training with gym mode. The owner answered the questions on December 20, 2026; the answers are
+under "Decisions" at the end. Batch 1 starts once the owner's first two weeks of training are done
+and what they found is fixed (decision 1).
 
 ## Goal
 
@@ -254,7 +255,7 @@ left this for step 3.
   - losing faster than one and a half times the plan: 100 kcal back.
 - **Limits:** at most 300 kcal from the worked-out target in all; never below resting calories;
   at most one change in 14 days. A new goal or pace in the profile starts again from zero.
-- **The person decides** (question 8). A change is stored and the macros are worked out again
+- **The person decides** (decision 8): code suggests, and nothing changes without a yes. A change is stored and the macros are worked out again
   from the new calories by the profile's rules: protein stays, fat and carbs follow.
 
 ## Data
@@ -330,31 +331,20 @@ Four batches. Each goes to the branch, then to dev with the owner's go-ahead:
    `bin/review.php`, the review card, Claude's changes.
 4. **Calorie targets from the weight trend.**
 
-## Questions
+## Decisions
 
-Each has a suggestion; answer "go with your suggestions" or change any of them.
+Answered by the owner, December 20, 2026: the suggestion on every question.
 
-1. **When building starts.** The plan says step 3 starts after step 2's checkpoint: your two
-   weeks, then the second user's. *Suggestion:* build batch 1 (code only, no Claude) once your
-   first two weeks are done and what you found is fixed, so the second user's weeks and your third
-   week get weights set for them; batches 2 to 4 after the second user's two weeks.
-2. **How weights are set.** (a) From the reps in hand on the last set, as above: it uses the
-   reps-left answer, and moves from week 1 to week 2 in one go. (b) Plain double progression:
-   the same weight until every set reaches the top of the range, then one step up. Simpler, but
-   it ignores the reps left, so week 1's light weights take longer to catch up. *Suggestion:* (a).
-3. **Weight steps.** The table above, the same for everyone; any weight can still be typed.
-   Or ask once, in the first check-in, for your gym's smallest dumbbell and machine jumps.
-   *Suggestion:* the table, changed later if the checkpoint shows it is wrong.
-4. **The coach's changes:** applied at once, each with Undo, or each waiting for **Keep** before
-   it applies. *Suggestion:* applied at once with Undo: most weeks bring none, and a change
-   waiting for a tap is a change usually never made.
-5. **How many changes a week:** at most 3. *Suggestion:* 3.
-6. **The check-in's questions:** the four above. *Suggestion:* these four; the week's logs say
-   the rest.
-7. **No check-in, no review.** A week with no check-in has no review; code's weights carry on.
-   Or the review runs on the logs alone, at a cost each week. *Suggestion:* no check-in, no
-   review.
-8. **The calorie target:** suggested by code and changed only when you say yes, or changed by
-   itself with a line saying so. *Suggestion:* only when you say yes.
-9. **Pauses:** at most two in a block, or any number. *Suggestion:* at most two; a block paused
-   more than that is better started again.
+1. **When building starts:** batch 1 (weights from the logs, code only) once the owner's first two
+   weeks of training are done and what they found is fixed, so the second user's weeks and the
+   owner's third week get weights set for them. Batches 2 to 4 after the second user's two weeks.
+2. **How weights are set:** from the reps in hand on the last set (the reps plus the reps left),
+   as in "Next time's weight", not plain double progression.
+3. **Weight steps:** the table under "Choosing the weight", the same for everyone; any weight can
+   still be typed. Changed later if the checkpoint shows it is wrong.
+4. **The coach's changes** apply at once, each with **Undo**.
+5. **At most 3 changes** a week.
+6. **The check-in:** the four questions as written.
+7. **No check-in, no review.** Code's weights carry on regardless.
+8. **The calorie target** changes only when the person says yes to code's suggestion.
+9. **Pauses:** at most two in a block.
